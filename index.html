@@ -1,0 +1,2251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1120">
+  <title>Gemelo Digital 3D — Simulador Sísmico Uniaxial v2</title>
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --card-bg: rgba(15, 23, 42, 0.9);
+      --card-border: rgba(56, 189, 248, 0.28);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.4);
+      --accent-amber: #fbbf24;
+      --accent-emerald: #34d399;
+      --accent-rose: #f43f5e;
+      --panel-left: 330px;
+      --panel-right: 360px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+    }
+
+    body {
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-main);
+    }
+
+    /* ===== Stage 3D ===== */
+    #stage {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #webgl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #stage-hint {
+      display: none;
+      position: absolute;
+      left: 50%;
+      bottom: 8px;
+      transform: translateX(-50%);
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-muted);
+      font-size: 0.66rem;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* ===== HUD Layout (escritorio) ===== */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: var(--panel-left) minmax(0, 1fr) var(--panel-right);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .interactive { pointer-events: auto; }
+
+    .glass-panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(56, 189, 248, 0.08);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      min-height: 0;
+      max-height: 100%;
+      overscroll-behavior: contain;
+    }
+
+    .glass-panel::-webkit-scrollbar { width: 4px; }
+    .glass-panel::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.3); border-radius: 4px; }
+
+    .panel-left { grid-column: 1; grid-row: 2; }
+    .panel-right { grid-column: 3; grid-row: 2; }
+
+    /* ===== Header ===== */
+    .top-header {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      pointer-events: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.68rem;
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--text-muted);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .status-badge .status-dot {
+      width: 7px;
+      height: 7px;
+      background: currentColor;
+      border-radius: 50%;
+    }
+
+    .status-badge.running {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--accent-emerald);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+    .status-badge.running .status-dot { animation: pulse 1.5s infinite; }
+
+    .status-badge.estop {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand p {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .camera-presets {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-pill {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--text-main);
+      padding: 7px 11px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-pill.active {
+      background: var(--accent);
+      color: #041324;
+      border-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    @media (hover: hover) {
+      .btn-pill:hover {
+        background: var(--accent);
+        color: #041324;
+        border-color: var(--accent);
+      }
+      .btn-action:hover {
+        background: rgba(56, 189, 248, 0.2);
+        border-color: var(--accent);
+      }
+      .btn-action.emergency:hover {
+        background: var(--accent-rose);
+        color: #fff;
+      }
+      .bom-chip:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: rgba(56, 189, 248, 0.1);
+      }
+    }
+
+    /* ===== Panels content ===== */
+    .panel-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+
+    .sub-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-main);
+    }
+
+    .control-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hint-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .hint-row strong { color: var(--accent); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      touch-action: pan-y;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      cursor: pointer;
+      border: 2px solid #0b1120;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid #0b1120;
+    }
+
+    input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .btn-action {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: var(--text-main);
+      padding: 9px 6px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      min-height: 40px;
+    }
+
+    .btn-action.active {
+      background: var(--accent);
+      color: #041324;
+      border-color: var(--accent);
+    }
+
+    .btn-action.emergency {
+      grid-column: 1 / -1;
+      background: rgba(244, 63, 94, 0.2);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-action.emergency.armed {
+      background: var(--accent-rose);
+      color: #fff;
+      border-color: #fda4af;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
+    }
+
+    .bom-tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .bom-chip {
+      font-size: 0.7rem;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 5px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    .bom-chip.special {
+      border-color: var(--accent-amber);
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.12);
+      font-weight: 600;
+    }
+
+    /* ===== Telemetry ===== */
+    .chart-box {
+      background: #060b13;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      padding: 0 2px;
+    }
+
+    .chart-header span:last-child { color: var(--accent); font-family: ui-monospace, monospace; white-space: nowrap; }
+
+    canvas.chart {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      background: #020617;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: rgba(30, 41, 59, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .metric-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--accent);
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .metric-val span {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .limits-box {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .limit-row {
+      display: grid;
+      grid-template-columns: 12px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+    }
+
+    .limit-row .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+    }
+
+    .limit-row.warn .dot {
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+    }
+
+    .limit-row.over .dot {
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px rgba(244, 63, 94, 0.7);
+    }
+
+    .limit-name { color: var(--text-muted); }
+    .limit-row.warn .limit-name { color: #fde68a; }
+    .limit-row.over .limit-name { color: #fda4af; font-weight: 700; }
+
+    .limit-val {
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      color: var(--accent-emerald);
+      white-space: nowrap;
+    }
+    .limit-row.warn .limit-val { color: var(--accent-amber); }
+    .limit-row.over .limit-val { color: var(--accent-rose); }
+
+    .small-note {
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* ===== Tooltip ===== */
+    #tooltip {
+      position: fixed;
+      background: rgba(15, 23, 42, 0.97);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      pointer-events: none;
+      display: none;
+      z-index: 100;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+      max-width: min(280px, 78vw);
+      line-height: 1.38;
+    }
+
+    #tooltip strong {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 3px;
+      font-size: 0.8rem;
+    }
+
+    /* ===== Bottom bar ===== */
+    .bottom-bar {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      background: rgba(15, 23, 42, 0.75);
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .bottom-bar strong { color: var(--accent); }
+
+    /* ===== Tablets / pantallas medianas ===== */
+    @media (max-width: 1180px) and (min-width: 901px) {
+      :root { --panel-left: 290px; --panel-right: 320px; }
+      .brand p { display: none; }
+    }
+
+    /* ===== Móvil: visor 3D fijo arriba + paneles apilados con scroll ===== */
+    @media (max-width: 900px) {
+      html, body {
+        height: auto;
+        min-height: 100%;
+      }
+
+      body {
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #stage {
+        position: sticky;
+        top: 0;
+        left: 0;
+        right: auto;
+        bottom: auto;
+        width: 100%;
+        height: 42vh;
+        height: 42dvh;
+        height: 42svh;
+        z-index: 20;
+        border-bottom: 1px solid var(--card-border);
+        background: #0a0f1d;
+      }
+
+      #stage-hint { display: block; }
+
+      .hud-layer {
+        position: relative;
+        inset: auto;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 10px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+        pointer-events: auto;
+        background: var(--bg-dark);
+      }
+
+      .top-header {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        padding: 10px 12px;
+        gap: 9px;
+      }
+
+      .brand { width: 100%; align-items: flex-start; }
+      .brand h1 { font-size: 0.95rem; white-space: normal; line-height: 1.25; }
+      .brand p { display: none; }
+      .status-badge { margin-top: 1px; padding: 3px 8px; font-size: 0.6rem; }
+
+      .camera-presets {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .camera-presets::-webkit-scrollbar { display: none; }
+      .camera-presets .btn-pill { flex: 0 0 auto; min-height: 42px; padding: 8px 12px; font-size: 0.78rem; }
+
+      .glass-panel {
+        max-height: none;
+        overflow: visible;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: rgba(15, 23, 42, 0.96);
+        padding: 14px;
+      }
+
+      .control-label { font-size: 0.84rem; }
+      .hint-row { font-size: 0.72rem; }
+      input[type="range"] { height: 10px; }
+      input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; }
+      input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; }
+
+      .btn-action { min-height: 46px; font-size: 0.82rem; }
+      .bom-chip { padding: 8px 10px; font-size: 0.74rem; }
+      .metric-val { font-size: 1.2rem; }
+      .limit-row { font-size: 0.8rem; }
+      .small-note { font-size: 0.68rem; }
+      .bottom-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        font-size: 0.68rem;
+        padding: 8px 12px;
+        line-height: 1.4;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .btn-grid { gap: 6px; }
+      .btn-action { font-size: 0.74rem; padding: 8px 4px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-badge.running .status-dot { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="tooltip"></div>
+
+  <div id="stage">
+    <canvas id="webgl-canvas"></canvas>
+    <div id="stage-hint">1 dedo: rotar · 2 dedos: zoom · Toca una pieza</div>
+  </div>
+
+  <div class="hud-layer">
+    <header class="top-header interactive">
+      <div class="brand">
+        <div class="status-badge" id="status-badge"><div class="status-dot"></div><span id="status-text">En espera</span></div>
+        <div style="min-width:0">
+          <h1>Simulador Sísmico Uniaxial (1-GDL) — Gemelo Digital v2</h1>
+          <p>Guías MGN12H · motorreductor 12 V ≈150 RPM · biela-manivela · 2× ESP32 ESP-NOW · MPU-6050</p>
+        </div>
+      </div>
+      <div class="camera-presets">
+        <button class="btn-pill active" onclick="setCameraView('iso', this)">Isométrica</button>
+        <button class="btn-pill" onclick="setCameraView('top', this)">Planta</button>
+        <button class="btn-pill" onclick="setCameraView('mech', this)">Mecanismo</button>
+        <button class="btn-pill" onclick="setCameraView('board', this)">Tablero</button>
+        <button class="btn-pill" id="xray-btn" onclick="toggleXRay(this)">Rayos X</button>
+      </div>
+    </header>
+
+    <!-- Panel de controles -->
+    <section class="glass-panel panel-left interactive">
+      <div class="panel-title">⚙️ Comando y Parámetros</div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Velocidad motor (objetivo)</span>
+          <span class="control-val" id="rpm-cmd-val">100 RPM</span>
+        </div>
+        <input type="range" id="rpm-slider" min="0" max="150" value="100" step="1" aria-label="Velocidad objetivo del motor en RPM">
+        <div class="hint-row">
+          <span>0 RPM</span>
+          <span id="hz-cmd-label">1.67 Hz · 6.3 V ef.</span>
+          <span>150 RPM</span>
+        </div>
+      </div>
+
+      <div class="btn-grid">
+        <button class="btn-action" onclick="setTargetG(0.2)">Objetivo 0.2 g</button>
+        <button class="btn-action" onclick="setTargetG(0.4)">Objetivo 0.4 g</button>
+        <button class="btn-action" onclick="setRPM(150)">Máximo 150 RPM</button>
+        <button class="btn-action" id="sweep-btn" onclick="toggleSweep()">Barrido 0→150</button>
+        <button class="btn-action emergency" id="estop-btn" onclick="toggleEstop()">PARADA DE EMERGENCIA</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Radio de manivela (r)</span>
+          <span class="control-val" id="radius-val">2.0 cm</span>
+        </div>
+        <input type="range" id="radius-slider" min="1.0" max="2.5" value="2.0" step="0.5" aria-label="Radio de manivela en centímetros">
+        <div class="hint-row">
+          <span>Carrera 2r: <strong id="stroke-val">4.0 cm</strong></span>
+          <span>Biela L = 12 cm</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Masa maqueta estructural</span>
+          <span class="control-val" id="mass-val">20 kg</span>
+        </div>
+        <input type="range" id="mass-slider" min="5" max="20" value="20" step="1" aria-label="Masa de la maqueta en kilogramos">
+        <div class="hint-row">
+          <span>Masa móvil total: <strong id="mtotal-val">23 kg</strong></span>
+          <span>plataforma 3 kg</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">
+          <span>Rigidez lateral maqueta (k)</span>
+          <span class="control-val" id="k-val">Media</span>
+        </div>
+        <input type="range" id="k-slider" min="1" max="3" value="2" step="1" aria-label="Rigidez lateral de la maqueta">
+      </div>
+
+      <div class="control-group">
+        <div class="sub-title">Inspector de componentes (toca para enfocar)</div>
+        <div class="bom-tag-list">
+          <span class="bom-chip special" onclick="focusComponent('bearing')">608ZZ (2×)</span>
+          <span class="bom-chip special" onclick="focusComponent('nyloc')">Nyloc M8</span>
+          <span class="bom-chip" onclick="focusComponent('crank')">Manivela regulable</span>
+          <span class="bom-chip" onclick="focusComponent('rod')">Biela L=12 cm</span>
+          <span class="bom-chip" onclick="focusComponent('motor')">Motor ≈150 RPM</span>
+          <span class="bom-chip" onclick="focusComponent('rails')">Rieles MGN12H</span>
+          <span class="bom-chip" onclick="focusComponent('platform')">Plataforma</span>
+          <span class="bom-chip" onclick="focusComponent('mpu')">MPU-6050</span>
+          <span class="bom-chip" onclick="focusComponent('bts')">BTS7960</span>
+          <span class="bom-chip" onclick="focusComponent('esp1')">ESP32 #1</span>
+          <span class="bom-chip" onclick="focusComponent('esp2')">ESP32 #2 mando</span>
+          <span class="bom-chip" onclick="focusComponent('psu')">Fuente 12V 20A</span>
+          <span class="bom-chip" onclick="focusComponent('fuse')">Fusible 15A</span>
+          <span class="bom-chip" onclick="focusComponent('estop')">Parada emergencia</span>
+          <span class="bom-chip" onclick="focusComponent('board')">Tablero 30×30</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel de telemetría -->
+    <section class="glass-panel panel-right interactive">
+      <div class="panel-title">📈 Telemetría y Límites</div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>x / v / a vs tiempo (ventana 3 s)</span>
+          <span id="scope-scale">auto-escala</span>
+        </div>
+        <canvas id="scope-canvas" class="chart" width="600" height="300"></canvas>
+      </div>
+
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-label">Aceleración MPU</div>
+          <div class="metric-val" id="accel-display">0.000 <span>g</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Acel. pico (a<sub>max</sub>)</div>
+          <div class="metric-val" id="accel-peak-display">0.000 <span>g</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Velocidad manivela</div>
+          <div class="metric-val" id="rpm-display">0.0 <span>RPM</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Frecuencia</div>
+          <div class="metric-val" id="freq-display">0.00 <span>Hz</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Posición x</div>
+          <div class="metric-val" id="x-display">0.0 <span>mm</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Velocidad mesa</div>
+          <div class="metric-val" id="v-display">0.00 <span>m/s</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Fuerza axial biela</div>
+          <div class="metric-val" id="force-display">0.0 <span>N</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Corriente instantánea</div>
+          <div class="metric-val" id="current-display">0.00 <span>A</span></div>
+        </div>
+      </div>
+
+      <div class="limits-box">
+        <div class="sub-title">Semáforo de límites (pico teórico)</div>
+        <div class="limit-row" id="lim-tau">
+          <span class="dot"></span>
+          <span class="lim-name">Par motor (lím. 3.0 N·m)*</span>
+          <span class="lim-val" id="lim-tau-val">0.00 N·m</span>
+        </div>
+        <div class="limit-row" id="lim-amp">
+          <span class="dot"></span>
+          <span class="lim-name">Corriente (nom. 8 A)</span>
+          <span class="lim-val" id="lim-amp-val">0.00 A</span>
+        </div>
+        <div class="limit-row" id="lim-fuse">
+          <span class="dot"></span>
+          <span class="lim-name">Fusible (15 A)</span>
+          <span class="lim-val" id="lim-fuse-val">0.00 A</span>
+        </div>
+        <div class="small-note">*Cota conservadora τ = F<sub>pico</sub>·r / η. Por trabajo virtual el par real pico es ≈50% de esta cota. I = F·v/(η·V).</div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>Curva a<sub>pico</sub> vs f</span>
+          <span id="curve-info">r 2.0 cm</span>
+        </div>
+        <canvas id="curve-canvas" class="chart" width="600" height="300"></canvas>
+      </div>
+
+      <div class="metric-card" style="border-left: 3px solid var(--accent-amber);">
+        <div class="metric-label">Deflexión relativa maqueta</div>
+        <div class="metric-val" id="deflection-display" style="color: var(--accent-amber); font-size: 1.05rem;">0.00 <span>mm</span></div>
+      </div>
+    </section>
+
+    <footer class="bottom-bar">
+      <span><strong>Modelo:</strong> cinemática exacta biela-manivela · MGN12H (F<sub>coul</sub> 6 N, c 2 N·s/m) · m = 23 kg · η = 0.7 · V = 12 V</span>
+      <span>PC: arrastrar / rueda · Móvil: 1 dedo rotar, 2 dedos zoom</span>
+    </footer>
+  </div>
+
+  <!-- Three.js y OrbitControls por CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. ESCENARIO THREE.JS (RENDERER, CÁMARA, LUCES)
+    // =========================================================================
+    const canvas = document.getElementById('webgl-canvas');
+    const stage = document.getElementById('stage');
+    const tooltip = document.getElementById('tooltip');
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.75 : 2));
+    renderer.shadowMap.enabled = !isCoarse;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0f1d);
+    scene.fog = new THREE.FogExp2(0x0a0f1d, 0.1);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 50);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.minDistance = 0.12;
+    controls.maxDistance = 3.5;
+    controls.target.set(0.0, 0.09, 0.14);
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+    function stageSize() {
+      return {
+        w: Math.max(1, stage.clientWidth || window.innerWidth),
+        h: Math.max(1, stage.clientHeight || window.innerHeight)
+      };
+    }
+
+    function resizeRenderer() {
+      const { w, h } = stageSize();
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+
+    // Iluminación
+    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    dirLight.position.set(1.5, 2.5, 1.2);
+    dirLight.castShadow = !isCoarse;
+    dirLight.shadow.mapSize.width = isCoarse ? 512 : 1024;
+    dirLight.shadow.mapSize.height = isCoarse ? 512 : 1024;
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 6;
+    dirLight.shadow.camera.left = -0.9;
+    dirLight.shadow.camera.right = 0.9;
+    dirLight.shadow.camera.top = 0.9;
+    dirLight.shadow.camera.bottom = -0.9;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    fillLight.position.set(-1.5, 1.0, -1.0);
+    scene.add(fillLight);
+
+    const grid = new THREE.GridHelper(4, 40, 0x1e293b, 0x0f172a);
+    grid.position.y = -0.001;
+    scene.add(grid);
+
+    // =========================================================================
+    // 2. MATERIALES Y REGISTRO DE PIEZAS INSPECCIONABLES
+    // =========================================================================
+    const mats = {
+      mdf: new THREE.MeshStandardMaterial({ color: 0x966838, roughness: 0.85, metalness: 0.05 }),
+      rubberFoot: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.95, metalness: 0.0 }),
+      steelRail: new THREE.MeshStandardMaterial({ color: 0xc0c8d4, roughness: 0.25, metalness: 0.85 }),
+      chromePlate: new THREE.MeshStandardMaterial({ color: 0xd8e2ed, roughness: 0.15, metalness: 0.95 }),
+      mgnBlock: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.8 }),
+      aluminumPlatform: new THREE.MeshStandardMaterial({ color: 0xccd6e0, roughness: 0.4, metalness: 0.6 }),
+      motorBody: new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.5, metalness: 0.7 }),
+      gearboxBody: new THREE.MeshStandardMaterial({ color: 0x5a6370, roughness: 0.35, metalness: 0.8 }),
+      brassGold: new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.8 }),
+      bearingOuterSteel: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.15, metalness: 0.95 }),
+      bearingShield: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.85 }),
+      nylocHexSteel: new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.9 }),
+      nylocRingBlue: new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.1 }),
+      boltThread: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.8 }),
+      psuCase: new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.35, metalness: 0.85 }),
+      breadboard: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7, metalness: 0.0 }),
+      pcbBlue: new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.4, metalness: 0.4 }),
+      pcbBlack: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.3 }),
+      heatsink: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.8 }),
+      wireRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6, metalness: 0.1 }),
+      wireBlack: new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.6, metalness: 0.1 }),
+      wireYellow: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5, metalness: 0.1 }),
+      wireBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5, metalness: 0.1 }),
+      acrylicStructure: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.85 }),
+      estopYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.1 }),
+      estopRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 }),
+      fuseYellow: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.15 }),
+      ledGreen: new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.2, roughness: 0.3 }),
+      ledRed: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 1.2, roughness: 0.3 })
+    };
+
+    const interactiveObjects = [];
+
+    function registerBOMObject(mesh, name, desc) {
+      mesh.userData = { name, desc };
+      interactiveObjects.push(mesh);
+      return mesh;
+    }
+
+    // =========================================================================
+    // 3. CONSTRUCTORES: RODAMIENTO 608ZZ Y TUERCA NYLOC M8
+    // =========================================================================
+    function create608ZZBearing(label) {
+      const group = new THREE.Group();
+
+      const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.007, 28, 1, true), mats.bearingOuterSteel);
+      group.add(outerRing);
+
+      const rimGeo = new THREE.RingGeometry(0.0095, 0.011, 28);
+      const rimTop = new THREE.Mesh(rimGeo, mats.bearingOuterSteel);
+      rimTop.rotation.x = -Math.PI / 2;
+      rimTop.position.y = 0.0035;
+      group.add(rimTop);
+
+      const rimBot = new THREE.Mesh(rimGeo, mats.bearingOuterSteel);
+      rimBot.rotation.x = Math.PI / 2;
+      rimBot.position.y = -0.0035;
+      group.add(rimBot);
+
+      const shieldGeo = new THREE.RingGeometry(0.0055, 0.0095, 28);
+      const shieldTop = new THREE.Mesh(shieldGeo, mats.bearingShield);
+      shieldTop.rotation.x = -Math.PI / 2;
+      shieldTop.position.y = 0.0033;
+      group.add(shieldTop);
+
+      const shieldBot = new THREE.Mesh(shieldGeo, mats.bearingShield);
+      shieldBot.rotation.x = Math.PI / 2;
+      shieldBot.position.y = -0.0033;
+      group.add(shieldBot);
+
+      const innerRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.0075, 28, 1, true), mats.bearingOuterSteel);
+      group.add(innerRing);
+
+      const innerRimGeo = new THREE.RingGeometry(0.004, 0.0055, 28);
+      const innerRimTop = new THREE.Mesh(innerRimGeo, mats.bearingOuterSteel);
+      innerRimTop.rotation.x = -Math.PI / 2;
+      innerRimTop.position.y = 0.0037;
+      group.add(innerRimTop);
+
+      const innerRimBot = new THREE.Mesh(innerRimGeo, mats.bearingOuterSteel);
+      innerRimBot.rotation.x = Math.PI / 2;
+      innerRimBot.position.y = -0.0037;
+      group.add(innerRimBot);
+
+      registerBOMObject(outerRing, label, 'Rodamiento rígido de bolas 608ZZ (22×8×7 mm), doble blindaje metálico. Se usan 2 unidades: extremo manivela y centro de la plataforma.');
+      return group;
+    }
+
+    function createNylocNut(label) {
+      const group = new THREE.Group();
+
+      const hexBody = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.0065, 6), mats.nylocHexSteel);
+      hexBody.position.y = 0.00325;
+      hexBody.castShadow = !isCoarse;
+      group.add(hexBody);
+
+      const nylonRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0062, 0.0068, 0.0025, 20), mats.nylocRingBlue);
+      nylonRing.position.y = 0.0075;
+      group.add(nylonRing);
+
+      const stud = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.014, 14), mats.boltThread);
+      stud.position.y = 0.006;
+      group.add(stud);
+
+      registerBOMObject(hexBody, label, 'Tuerca autofrenante con inserto de nylon; evita que la vibración horizontal afloje los pernos M8 de las articulaciones.');
+      return group;
+    }
+
+    // =========================================================================
+    // 4. CHASIS FIJO (MDF 55×45 cm) Y PATAS DE GOMA
+    // =========================================================================
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.018, 0.45), mats.mdf);
+    chassis.position.set(0.0, 0.024, 0.0);
+    chassis.receiveShadow = !isCoarse;
+    chassis.castShadow = !isCoarse;
+    scene.add(chassis);
+    registerBOMObject(chassis, 'Chasis fijo (MDF 18 mm — 55×45 cm)', 'Base estructural de 55×45 cm con patas de goma; soporta el motor, el reductor y las guías MGN12H.');
+
+    const footGeo = new THREE.CylinderGeometry(0.020, 0.022, 0.015, 20);
+    [[-0.245, -0.195], [0.245, -0.195], [-0.245, 0.195], [0.245, 0.195]].forEach(([fx, fz]) => {
+      const foot = new THREE.Mesh(footGeo, mats.rubberFoot);
+      foot.position.set(fx, 0.0075, fz);
+      foot.castShadow = !isCoarse;
+      scene.add(foot);
+    });
+
+    // =========================================================================
+    // 5. GUÍAS LINEALES MGN12 + 4 PATINES MGN12H Y PLATAFORMA MÓVIL
+    // =========================================================================
+    const CRANK_SHAFT_X = -0.095;
+    const ROD_LENGTH = 0.120;
+    const NEUTRAL_PLAT_X = CRANK_SHAFT_X + Math.sqrt(ROD_LENGTH * ROD_LENGTH - 0.020 * 0.020);
+
+    // Elevadores de las guías (dejan libre la biela bajo la plataforma)
+    const riserGeo = new THREE.BoxGeometry(0.44, 0.042, 0.018);
+    [-0.18, 0.18].forEach(z => {
+      const riser = new THREE.Mesh(riserGeo, mats.gearboxBody);
+      riser.position.set(0.025, 0.054, z);
+      riser.castShadow = !isCoarse;
+      scene.add(riser);
+    });
+
+    // 2 rieles MGN12 de ~52 cm (z = ±0.18 m)
+    const railLen = 0.52;
+    const railGeo = new THREE.BoxGeometry(railLen, 0.010, 0.012);
+    [-0.18, 0.18].forEach((z, i) => {
+      const rail = new THREE.Mesh(railGeo, mats.steelRail);
+      rail.position.set(0.025, 0.080, z);
+      rail.castShadow = !isCoarse;
+      scene.add(rail);
+      registerBOMObject(rail, `Riel lineal MGN12 ${i === 0 ? 'izquierdo' : 'derecho'} (~52 cm)`, 'Riel de acero endurecido con base rígida y plana (tornillos M3). Sustituye a las guías telescópicas de 45 kg. Se usan 2 rieles paralelos.');
+    });
+
+    // 4 patines MGN12H + placas adaptadoras (2 por riel, solidarios a la plataforma)
+    const blockGeo = new THREE.BoxGeometry(0.050, 0.020, 0.027);
+    const adapterGeo = new THREE.BoxGeometry(0.36, 0.010, 0.034);
+    const railBlocks = [];
+    const railAdapters = [];
+    [-0.18, 0.18].forEach(z => {
+      const adapter = new THREE.Mesh(adapterGeo, mats.gearboxBody);
+      adapter.position.set(NEUTRAL_PLAT_X, 0.110, z);
+      scene.add(adapter);
+      railAdapters.push(adapter);
+      [-0.085, 0.085].forEach(dx => {
+        const block = new THREE.Mesh(blockGeo, mats.mgnBlock);
+        block.position.set(NEUTRAL_PLAT_X + dx, 0.095, z);
+        block.castShadow = !isCoarse;
+        scene.add(block);
+        railBlocks.push({ mesh: block, dx });
+      });
+    });
+    registerBOMObject(railBlocks[0].mesh, 'Patín MGN12H (×4)', 'Bloque lineal de recirculación de bolas sobre riel MGN12. 4 patines en total (2 por riel) dan rigidez y guiado uniaxial sin holgura.');
+
+    // Plataforma móvil 45×45 cm (≈3 kg con herrajes)
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.014, 0.45), mats.aluminumPlatform);
+    platform.position.set(NEUTRAL_PLAT_X, 0.122, 0.0);
+    platform.castShadow = !isCoarse;
+    platform.receiveShadow = !isCoarse;
+    scene.add(platform);
+    registerBOMObject(platform, 'Plataforma móvil (45×45 cm, ≈3 kg)', 'Mesa de ensayo sobre 4 patines MGN12H. La masa móvil total es plataforma (3 kg) + maqueta (5–20 kg) = 8–23 kg.');
+
+    // Horquilla y perno de arrastre bajo el centro de la plataforma
+    const wristBracket = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.044), mats.gearboxBody);
+    wristBracket.position.set(0, -0.014, 0);
+    platform.add(wristBracket);
+
+    const wristShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.022, 14), mats.boltThread);
+    wristShaft.position.set(0, -0.024, 0);
+    platform.add(wristShaft);
+
+    const wristPin = new THREE.Group();
+    wristPin.position.set(0, -0.028, 0);
+    platform.add(wristPin);
+
+    // =========================================================================
+    // 6. ACTUADOR: MOTORREDUCTOR 12 V (≈150 RPM, ≥3 N·m) + MANIVELA + BIELA
+    // =========================================================================
+    const motorGroup = new THREE.Group();
+    motorGroup.position.set(0.0, 0.033, 0.0);
+    scene.add(motorGroup);
+
+    const motorBracket = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.028, 0.068), mats.gearboxBody);
+    motorBracket.position.set(-0.20, 0.014, 0.0);
+    motorBracket.castShadow = !isCoarse;
+    motorGroup.add(motorBracket);
+
+    const motorCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.11, 24), mats.motorBody);
+    motorCyl.rotation.z = Math.PI / 2;
+    motorCyl.position.set(-0.20, 0.029, 0.0);
+    motorCyl.castShadow = !isCoarse;
+    motorGroup.add(motorCyl);
+    registerBOMObject(motorCyl, 'Motorreductor 12 V (≈150 RPM, ≥3 N·m)', 'Sinfín-corona 12 V DC. Objetivo: ~150 RPM a la salida, ≥3 N·m nominales (pico ≥5–6 N·m), ≤8 A nominales; fusible de 15 A. Verifica RPM y par reales con ficha o medición.');
+
+    const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.042, 0.064), mats.gearboxBody);
+    gearbox.position.set(-0.105, 0.021, 0.0);
+    gearbox.castShadow = !isCoarse;
+    motorGroup.add(gearbox);
+    registerBOMObject(gearbox, 'Reductor sinfín-corona (η global ≈ 0.7)', 'Ubicado en Z = 0 bajo la plataforma. Multiplica el par del motor y transmite el movimiento al eje vertical de la manivela.');
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 14), mats.bearingOuterSteel);
+    shaft.position.set(CRANK_SHAFT_X, 0.046, 0.0);
+    motorGroup.add(shaft);
+
+    const crankGroup = new THREE.Group();
+    crankGroup.position.set(CRANK_SHAFT_X, 0.052, 0.0);
+    motorGroup.add(crankGroup);
+
+    const crankDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.006, 32), mats.brassGold);
+    crankDisc.castShadow = !isCoarse;
+    crankGroup.add(crankDisc);
+    registerBOMObject(crankDisc, 'Manivela regulable (r = 1.0 / 1.5 / 2.0 / 2.5 cm)', 'Disco con agujeros a 1.0, 1.5, 2.0 y 2.5 cm. La carrera horizontal es 2r (2–5 cm).');
+
+    [0.010, 0.015, 0.020, 0.025].forEach(rHole => {
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.007, 10), mats.heatsink);
+      hole.position.set(rHole, 0.0001, 0);
+      crankDisc.add(hole);
+    });
+
+    const crankPinGroup = new THREE.Group();
+    crankPinGroup.position.set(0.020, 0.009, 0);
+    crankGroup.add(crankPinGroup);
+
+    const crankPinStud = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.016, 14), mats.boltThread);
+    crankPinStud.position.set(0, -0.004, 0);
+    crankPinGroup.add(crankPinStud);
+
+    // Biela (L = 12 cm) con 2 rodamientos 608ZZ y 2 tuercas Nyloc M8
+    const rodAssembly = new THREE.Group();
+    scene.add(rodAssembly);
+
+    const beamGeo = new THREE.BoxGeometry(0.014, 0.008, ROD_LENGTH - 0.030);
+    const beamMesh = new THREE.Mesh(beamGeo, mats.brassGold);
+    beamMesh.position.set(0, 0, ROD_LENGTH / 2);
+    beamMesh.castShadow = !isCoarse;
+    rodAssembly.add(beamMesh);
+    registerBOMObject(beamMesh, 'Biela (L = 12.0 cm, perno de hombro M8)', 'Trabaja centrada bajo la plataforma. Conecta la manivela con el perno central de la mesa; usa casquillo/perno de hombro M8.');
+
+    const eyeletGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.009, 24);
+
+    const eyelet1 = new THREE.Mesh(eyeletGeo, mats.brassGold);
+    eyelet1.castShadow = !isCoarse;
+    rodAssembly.add(eyelet1);
+    const bearing1 = create608ZZBearing('Rodamiento 608ZZ (extremo manivela)');
+    rodAssembly.add(bearing1);
+    const nut1 = createNylocNut('Tuerca Nyloc M8 (extremo manivela)');
+    nut1.position.y = 0.0045;
+    rodAssembly.add(nut1);
+
+    const eyelet2 = new THREE.Mesh(eyeletGeo, mats.brassGold);
+    eyelet2.position.set(0, 0, ROD_LENGTH);
+    eyelet2.castShadow = !isCoarse;
+    rodAssembly.add(eyelet2);
+    const bearing2 = create608ZZBearing('Rodamiento 608ZZ (centro plataforma)');
+    bearing2.position.set(0, 0, ROD_LENGTH);
+    rodAssembly.add(bearing2);
+    const nut2 = createNylocNut('Tuerca Nyloc M8 (centro plataforma)');
+    nut2.position.set(0, -0.0045, ROD_LENGTH);
+    nut2.rotation.x = Math.PI;
+    rodAssembly.add(nut2);
+
+    // =========================================================================
+    // 7. INSTRUMENTACIÓN: MPU-6050 SOBRE LA PLATAFORMA
+    // =========================================================================
+    const mpuGroup = new THREE.Group();
+    mpuGroup.position.set(0.19, 0.010, 0.19);
+    platform.add(mpuGroup);
+
+    const mpuPcb = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.004, 0.018), mats.pcbBlue);
+    mpuGroup.add(mpuPcb);
+    registerBOMObject(mpuPcb, 'Sensor IMU MPU-6050 (GY-521)', 'Acelerómetro MEMS ±2 g atornillado a la plataforma móvil; mide la aceleración real del eje X y se lee por I²C desde el ESP32 #1.');
+
+    const mpuChip = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.003, 0.008), mats.pcbBlack);
+    mpuChip.position.y = 0.003;
+    mpuGroup.add(mpuChip);
+
+    const mpuPins = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.003), mats.brassGold);
+    mpuPins.position.set(0, 0.003, -0.007);
+    mpuGroup.add(mpuPins);
+
+    // =========================================================================
+    // 8. MAQUETA ESTRUCTURAL DE ENSAYO (PÓRTICO DE 3 PISOS)
+    // =========================================================================
+    const buildingGroup = new THREE.Group();
+    buildingGroup.position.set(0, 0.007, 0);
+    platform.add(buildingGroup);
+
+    const numFloors = 3;
+    const floorH = 0.085;
+    const floorPlates = [];
+    const colGeo = new THREE.CylinderGeometry(0.0035, 0.0035, floorH, 10);
+
+    for (let i = 0; i < numFloors; i++) {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.012, 0.24), mats.acrylicStructure);
+      slab.position.y = (i + 1) * floorH;
+      slab.castShadow = !isCoarse;
+      buildingGroup.add(slab);
+      floorPlates.push(slab);
+      registerBOMObject(slab, `Maqueta estructural — planta ${i + 1}`, 'Representa la masa de la maqueta (5–20 kg) y su respuesta dinámica ante la excitación basal.');
+
+      [[-0.10, -0.10], [0.10, -0.10], [-0.10, 0.10], [0.10, 0.10]].forEach(([cx, cz]) => {
+        const col = new THREE.Mesh(colGeo, mats.steelRail);
+        col.position.set(cx, (i + 0.5) * floorH, cz);
+        col.castShadow = !isCoarse;
+        buildingGroup.add(col);
+      });
+    }
+
+    // =========================================================================
+    // 9. TABLERO AUXILIAR SEPARADO (30×30 cm): POTENCIA, CONTROL Y SEGURIDAD
+    // =========================================================================
+    const BOARD_Y = 0.034; // cara superior del tablero
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.012, 0.30), mats.pcbBlack);
+    board.position.set(0.0, BOARD_Y - 0.006, 0.435);
+    board.receiveShadow = !isCoarse;
+    board.castShadow = !isCoarse;
+    scene.add(board);
+    registerBOMObject(board, 'Tablero auxiliar separado (30×30 cm)', 'Tablero independiente del chasis mecánico (55×45 cm), con patas de goma. Aloja fuente, protecciones, driver, regulador y los 2 ESP32.');
+
+    [[-0.12, 0.32], [0.12, 0.32], [-0.12, 0.55], [0.12, 0.55]].forEach(([bx, bz]) => {
+      const bFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 16), mats.rubberFoot);
+      bFoot.position.set(bx, 0.011, bz);
+      scene.add(bFoot);
+    });
+
+    // Fuente switching 12 V 20 A
+    const psu = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.11), mats.psuCase);
+    psu.position.set(-0.065, BOARD_Y + 0.025, 0.39);
+    psu.castShadow = !isCoarse;
+    scene.add(psu);
+    registerBOMObject(psu, 'Fuente switching 12 V 20 A (240 W)', 'Alimenta el motorreductor y la electrónica. Un fusible de 15 A protege la línea DC del motor.');
+
+    const psuTerminal = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.08), mats.motorBody);
+    psuTerminal.position.set(0.083, -0.012, 0.0);
+    psu.add(psuTerminal);
+
+    // Breaker AC sobre la fuente
+    const breaker = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.012, 0.016), mats.motorBody);
+    breaker.position.set(-0.05, 0.031, 0.03);
+    psu.add(breaker);
+    registerBOMObject(breaker, 'Breaker / interruptor AC', 'Protege y corta la alimentación de 220 V de la fuente. Acompaña a cable AC con enchufe y puesta a tierra.');
+
+    // Fusible DC 15 A con portafusible (borde exterior del tablero)
+    const fuseGroup = new THREE.Group();
+    fuseGroup.position.set(0.045, BOARD_Y, 0.552);
+    scene.add(fuseGroup);
+    const fuseBase = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.010, 0.018), mats.motorBody);
+    fuseBase.position.y = 0.005;
+    fuseGroup.add(fuseBase);
+    const fuseBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.010), mats.fuseYellow);
+    fuseBody.position.y = 0.014;
+    fuseGroup.add(fuseBody);
+    registerBOMObject(fuseBody, 'Fusible DC 15 A + portafusible', 'Protege la rama de potencia del motor (≤8 A nominales). El semáforo avisa si la corriente pico estimada se acerca a 15 A.');
+
+    // Parada de emergencia (seta roja + LED de estado, esquina exterior visible)
+    const estopGroup = new THREE.Group();
+    estopGroup.position.set(0.115, BOARD_Y, 0.55);
+    scene.add(estopGroup);
+    const estopBase = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.008, 0.046), mats.estopYellow);
+    estopBase.position.y = 0.004;
+    estopGroup.add(estopBase);
+    const estopStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 16), mats.motorBody);
+    estopStem.position.y = 0.012;
+    estopGroup.add(estopStem);
+    const estopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.017, 0.012, 24), mats.estopRed);
+    estopCap.position.y = 0.023;
+    estopGroup.add(estopCap);
+    registerBOMObject(estopCap, 'Parada de emergencia', 'Corta la orden de marcha al instante (y debe cortar la potencia del motor en el cableado real). Púlsala de nuevo para liberar.');
+    const estopLed = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 12), mats.ledGreen.clone());
+    estopLed.position.set(-0.032, 0.004, 0.0);
+    estopGroup.add(estopLed);
+
+    // Driver BTS7960
+    const btsGroup = new THREE.Group();
+    btsGroup.position.set(0.075, BOARD_Y + 0.003, 0.48);
+    scene.add(btsGroup);
+    const btsPcb = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.005, 0.052), mats.pcbBlack);
+    btsGroup.add(btsPcb);
+    registerBOMObject(btsPcb, 'Driver puente H BTS7960 (43 A)', 'Recibe PWM de 3.3 V desde el ESP32 #1 y alimenta el motor con 12 V. Muy por encima de los ≤8 A nominales del motor.');
+    const sinkGeo = new THREE.BoxGeometry(0.018, 0.026, 0.042);
+    [-0.014, 0.014].forEach(sx => {
+      const sink = new THREE.Mesh(sinkGeo, mats.heatsink);
+      sink.position.set(sx, 0.015, 0);
+      btsGroup.add(sink);
+    });
+
+    // Regulador LM2596 (12 V → 5 V)
+    const lm2596 = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.012, 0.022), mats.pcbBlue);
+    lm2596.position.set(0.128, BOARD_Y + 0.008, 0.475);
+    scene.add(lm2596);
+    registerBOMObject(lm2596, 'Regulador step-down LM2596 (12 V → 5 V)', 'Alimenta la electrónica lógica desde la fuente de 12 V.');
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.003, 8, 16), mats.brassGold);
+    coil.rotation.x = Math.PI / 2;
+    coil.position.set(-0.008, 0.010, 0);
+    lm2596.add(coil);
+
+    // Protoboard + ESP32 #1 (receptor ESP-NOW / control)
+    const proto = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.010, 0.06), mats.breadboard);
+    proto.position.set(0.075, BOARD_Y + 0.005, 0.39);
+    proto.receiveShadow = !isCoarse;
+    scene.add(proto);
+    registerBOMObject(proto, 'Protoboard 400 puntos', 'Conexiones de lógica 3.3 V, bus I²C y tierra común.');
+
+    const esp1 = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.005, 0.028), mats.pcbBlack);
+    esp1.position.set(0, 0.0075, 0);
+    proto.add(esp1);
+    registerBOMObject(esp1, 'ESP32 #1 — receptor ESP-NOW (actuador)', 'Recibe por ESP-NOW la orden del mando, genera el PWM hacia el BTS7960 y lee el MPU-6050 por I²C.');
+    const esp1Shield = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.014), mats.steelRail);
+    esp1Shield.position.set(-0.012, 0.0045, 0);
+    esp1.add(esp1Shield);
+
+    // ESP32 #2: mando inalámbrico ESP-NOW (PCB propio + joystick)
+    const remoteGroup = new THREE.Group();
+    remoteGroup.position.set(0.075, BOARD_Y, 0.31);
+    scene.add(remoteGroup);
+    const remotePcb = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.008, 0.042), mats.pcbBlue);
+    remotePcb.position.y = 0.004;
+    remoteGroup.add(remotePcb);
+    registerBOMObject(remotePcb, 'ESP32 #2 — mando inalámbrico ESP-NOW', 'Emisor inalámbrico (sin cables de control): envía por ESP-NOW la consigna de velocidad y recibe telemetría del ESP32 #1.');
+    const esp2 = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.005, 0.026), mats.pcbBlack);
+    esp2.position.set(0.012, 0.0105, 0);
+    remoteGroup.add(esp2);
+    const esp2Shield = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.004, 0.013), mats.steelRail);
+    esp2Shield.position.set(-0.012, 0.0045, 0);
+    esp2.add(esp2Shield);
+    const joyBase = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.006, 16), mats.motorBody);
+    joyBase.position.set(-0.027, 0.011, 0);
+    remoteGroup.add(joyBase);
+    const joyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.010, 12), mats.estopRed);
+    joyStick.position.set(-0.027, 0.019, 0);
+    remoteGroup.add(joyStick);
+
+    // =========================================================================
+    // 10. CABLEADO (POTENCIA, PROTECCIÓN, PWM E I²C FLEXIBLE)
+    // =========================================================================
+    function createCable(points, material, radius = 0.002) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, radius, 8, false), material);
+      mesh.castShadow = !isCoarse;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // Fuente +12V → fusible 15 A → parada de emergencia → BTS7960
+    createCable([[0.018, 0.048, 0.425], [0.03, 0.06, 0.50], [0.045, 0.052, 0.548]], mats.wireRed, 0.0022);
+    createCable([[0.063, 0.046, 0.552], [0.085, 0.058, 0.562], [0.10, 0.046, 0.552]], mats.wireRed, 0.0022);
+    createCable([[0.095, 0.046, 0.535], [0.09, 0.062, 0.52], [0.088, 0.05, 0.502]], mats.wireRed, 0.0022);
+    // Fuente GND → BTS7960
+    createCable([[0.015, 0.044, 0.405], [0.03, 0.052, 0.43], [0.06, 0.05, 0.456]], mats.wireBlack, 0.0022);
+    // Fuente 12V → LM2596
+    createCable([[0.015, 0.058, 0.42], [0.09, 0.062, 0.445], [0.122, 0.05, 0.467]], mats.wireRed, 0.0012);
+    // BTS7960 → motor (por el borde del chasis)
+    createCable([[0.06, 0.058, 0.452], [0.0, 0.064, 0.30], [-0.10, 0.07, 0.12], [-0.20, 0.066, 0.025]], mats.wireRed, 0.0022);
+    createCable([[0.078, 0.058, 0.452], [0.02, 0.06, 0.29], [-0.08, 0.066, 0.11], [-0.195, 0.062, 0.032]], mats.wireBlack, 0.0022);
+    // PWM ESP32 #1 → BTS7960
+    createCable([[0.075, 0.047, 0.412], [0.085, 0.06, 0.44], [0.075, 0.052, 0.455]], mats.wireYellow, 0.0012);
+
+    // Bus I²C flexible ESP32 #1 → MPU-6050 sobre la plataforma móvil
+    const i2cPoints = [
+      new THREE.Vector3(0.075, 0.046, 0.372),
+      new THREE.Vector3(0.14, 0.10, 0.30),
+      new THREE.Vector3(0.21, 0.15, 0.23),
+      new THREE.Vector3(NEUTRAL_PLAT_X + 0.19, 0.132, 0.19)
+    ];
+    const i2cCurve = new THREE.CatmullRomCurve3(i2cPoints);
+    const i2cMesh = new THREE.Mesh(new THREE.TubeGeometry(i2cCurve, 32, 0.0014, 8, false), mats.wireBlue);
+    scene.add(i2cMesh);
+
+    // =========================================================================
+    // 11. CÁMARA, VISTAS, RAYOS X, INSPECTOR Y TOOLTIP
+    // =========================================================================
+    const BASE_TARGET = new THREE.Vector3(0.0, 0.09, 0.14);
+    const BASE_OFFSET = new THREE.Vector3(0.78, 0.64, 0.82);
+
+    function fitFactor() {
+      const { w, h } = stageSize();
+      return Math.max(1, 1.05 / (w / h));
+    }
+
+    let cameraTween = null;
+
+    function animateCameraTo(target, offset, immediate = false) {
+      const endTarget = target.clone();
+      const endPos = target.clone().add(offset.clone().multiplyScalar(fitFactor()));
+      if (immediate) {
+        camera.position.copy(endPos);
+        controls.target.copy(endTarget);
+        controls.update();
+        cameraTween = null;
+        return;
+      }
+      cameraTween = {
+        startPos: camera.position.clone(),
+        startTarget: controls.target.clone(),
+        endPos,
+        endTarget,
+        t: 0
+      };
+    }
+
+    function initialCamera() {
+      animateCameraTo(BASE_TARGET, BASE_OFFSET, true);
+    }
+
+    controls.addEventListener('start', () => { cameraTween = null; });
+
+    const VIEWS = {
+      iso: { target: [0.0, 0.09, 0.14], offset: [0.78, 0.64, 0.82] },
+      top: { target: [0.0, 0.05, 0.16], offset: [0.0, 1.25, 0.03] },
+      mech: { target: [-0.03, 0.092, 0.0], offset: [-0.24, 0.14, 0.26], xray: true },
+      board: { target: [0.0, 0.04, 0.43], offset: [0.0, 0.36, 0.42] }
+    };
+
+    function setCameraView(view, btnElement) {
+      document.querySelectorAll('.camera-presets .btn-pill').forEach(b => {
+        if (b.id !== 'xray-btn') b.classList.remove('active');
+      });
+      if (btnElement) btnElement.classList.add('active');
+      const v = VIEWS[view];
+      if (!v) return;
+      if (v.xray) ensureXRay();
+      animateCameraTo(new THREE.Vector3(...v.target), new THREE.Vector3(...v.offset));
+    }
+
+    function toggleXRay(btn) {
+      state.xrayMode = !state.xrayMode;
+      const on = state.xrayMode;
+      platform.material.transparent = on;
+      platform.material.opacity = on ? 0.35 : 1.0;
+      platform.material.depthWrite = !on;
+      buildingGroup.children.forEach(c => {
+        if (!c.material) return;
+        c.material.transparent = on || c.material === mats.acrylicStructure;
+        c.material.opacity = on ? 0.22 : (c.material === mats.acrylicStructure ? 0.85 : 1.0);
+      });
+      if (btn) btn.classList.toggle('active', on);
+      else {
+        const xb = document.getElementById('xray-btn');
+        if (xb) xb.classList.toggle('active', on);
+      }
+    }
+
+    function ensureXRay() {
+      if (!state.xrayMode) toggleXRay(document.getElementById('xray-btn'));
+    }
+
+    const FOCUS = {
+      bearing: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
+      nyloc: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
+      crank: { target: [-0.035, 0.094, 0.0], offset: [-0.15, 0.15, 0.27], xray: true },
+      rod: { target: [-0.035, 0.094, 0.04], offset: [-0.19, 0.15, 0.26], xray: true },
+      motor: { target: [-0.18, 0.065, 0.0], offset: [-0.24, 0.155, 0.24] },
+      rails: { target: [0.025, 0.085, 0.18], offset: [0.255, 0.155, 0.24], xray: true },
+      platform: { target: [0.025, 0.122, 0.0], offset: [0.325, 0.328, 0.48] },
+      mpu: { target: [0.21, 0.132, 0.19], offset: [0.13, 0.148, 0.17] },
+      bts: { target: [0.075, 0.045, 0.48], offset: [0.125, 0.155, 0.14] },
+      esp1: { target: [0.075, 0.045, 0.39], offset: [0.145, 0.175, 0.17] },
+      esp2: { target: [0.075, 0.045, 0.31], offset: [0.06, 0.20, -0.10] },
+      psu: { target: [-0.065, 0.06, 0.39], offset: [-0.33, 0.22, 0.23] },
+      fuse: { target: [0.045, 0.045, 0.552], offset: [0.02, 0.16, 0.17] },
+      estop: { target: [0.115, 0.05, 0.55], offset: [0.10, 0.18, 0.16] },
+      board: { target: [0.0, 0.04, 0.43], offset: [0.0, 0.36, 0.42] }
+    };
+
+    function focusComponent(type) {
+      const f = FOCUS[type];
+      if (!f) return;
+      if (f.xray) ensureXRay();
+      document.querySelectorAll('.camera-presets .btn-pill').forEach(b => {
+        if (b.id !== 'xray-btn') b.classList.remove('active');
+      });
+      animateCameraTo(new THREE.Vector3(...f.target), new THREE.Vector3(...f.offset));
+    }
+
+    // Tooltip (hover con ratón / toque en móvil)
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    let tooltipTimer = null;
+
+    function pickAt(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, true);
+      if (!hits.length) return null;
+      let obj = hits[0].object;
+      while (obj && !(obj.userData && obj.userData.name) && obj.parent) obj = obj.parent;
+      return obj && obj.userData && obj.userData.name ? obj : null;
+    }
+
+    function showTooltip(obj, clientX, clientY) {
+      tooltip.innerHTML = `<strong>${obj.userData.name}</strong>${obj.userData.desc}`;
+      tooltip.style.display = 'block';
+      const tw = tooltip.offsetWidth;
+      const th = tooltip.offsetHeight;
+      const left = Math.max(8, Math.min(clientX + 12, window.innerWidth - tw - 8));
+      const top = Math.max(8, Math.min(clientY + 12, window.innerHeight - th - 8));
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+      if (tooltipTimer) clearTimeout(tooltipTimer);
+      if (isCoarse) {
+        tooltipTimer = setTimeout(() => { tooltip.style.display = 'none'; }, 4000);
+      }
+    }
+
+    function hideTooltip() {
+      tooltip.style.display = 'none';
+      if (tooltipTimer) clearTimeout(tooltipTimer);
+    }
+
+    let tapStart = null;
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const obj = pickAt(e.clientX, e.clientY);
+      if (obj) {
+        showTooltip(obj, e.clientX, e.clientY);
+        canvas.style.cursor = 'pointer';
+      } else {
+        hideTooltip();
+        canvas.style.cursor = 'grab';
+      }
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      if (!isCoarse) hideTooltip();
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      tapStart = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, type: e.pointerType };
+      if (e.pointerType !== 'mouse') hideTooltip();
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (!tapStart || tapStart.id !== e.pointerId || e.pointerType === 'mouse') { tapStart = null; return; }
+      const dx = e.clientX - tapStart.x;
+      const dy = e.clientY - tapStart.y;
+      const moved = Math.hypot(dx, dy);
+      const elapsed = performance.now() - tapStart.t;
+      tapStart = null;
+      if (moved < 9 && elapsed < 450) {
+        const obj = pickAt(e.clientX, e.clientY);
+        if (obj) showTooltip(obj, e.clientX, e.clientY);
+        else hideTooltip();
+      }
+    });
+
+    canvas.addEventListener('pointercancel', () => { tapStart = null; });
+    // =========================================================================
+    // 12. FÍSICA: CINEMÁTICA EXACTA BIELA-MANIVELA, FUERZAS, PAR Y CORRIENTE
+    // =========================================================================
+    const PHYS = {
+      Vcc: 12.0,
+      eta: 0.70,
+      maxRPM: 150.0,
+      tauLimit: 3.0,   // N·m nominales a la salida del reductor (mínimo exigido)
+      iNom: 8.0,       // A nominales del motor
+      iFuse: 15.0,     // A del fusible DC
+      F_coul: 6.0,     // N coulomb de fricción en guías MGN12H
+      c_riel: 2.0,     // N·s/m fricción viscosa
+      m_plat: 3.0,     // kg plataforma MDF + herrajes
+      g: 9.81
+    };
+
+    const K_STRUCT = [800, 2200, 5000]; // rigidez lateral de la maqueta (Baja/Media/Alta)
+
+    const state = {
+      rpmCmd: 100,
+      crankRadius: 0.020,
+      rodLength: 0.120,
+      loadMass: 20.0,
+      stiffnessLevel: 2,
+      theta: 0.0,
+      omega: 0.0,
+      currentRPM: 0.0,
+      xMM: 0.0,
+      v: 0.0,
+      accelG: 0.0,
+      accelPeak: 0.0,
+      forceBiela: 0.0,
+      tauMotor: 0.0,
+      current: 0.0,
+      peaks: { aG: 0, F: 0, tau: 0, I: 0 },
+      deflectionMM: 0.0,
+      sweepActive: false,
+      sweepTime: 0.0,
+      xrayMode: false,
+      estop: false
+    };
+
+    const HIST_MAX = 180; // 180 muestras a 60 Hz = ventana de 3 s
+    const histX = new Array(HIST_MAX).fill(0);
+    const histV = new Array(HIST_MAX).fill(0);
+    const histA = new Array(HIST_MAX).fill(0);
+    let histAcc = 0;
+
+    function pushHistory() {
+      histX.push(state.xMM); if (histX.length > HIST_MAX) histX.shift();
+      histV.push(state.v);   if (histV.length > HIST_MAX) histV.shift();
+      histA.push(state.accelG); if (histA.length > HIST_MAX) histA.shift();
+    }
+
+    // Cinemática exacta del mecanismo biela-manivela
+    function kinematics(theta, r, L, omega) {
+      const s = Math.sin(theta);
+      const c = Math.cos(theta);
+      const rad = Math.max(1e-9, L * L - r * r * s * s);
+      const sq = Math.sqrt(rad);
+      const r2sc = r * r * s * c;
+      const x = r * c + sq - L;
+      const dx = -r * s - r2sc / sq;
+      const d2x = -r * c - (r * r * Math.cos(2 * theta)) / sq - (r2sc * r2sc) / (sq * rad);
+      return { x, dx, v: dx * omega, a: d2x * omega * omega };
+    }
+
+    // Aceleración pico teórica (m/s² → g) a frecuencia f: a_pico = ω²·r·(1 + r/L)
+    function aPeakG(freqHz, r, L) {
+      const w = 2 * Math.PI * freqHz;
+      return (w * w * r * (1 + r / L)) / PHYS.g;
+    }
+
+    // Barrido de 72 ángulos para hallar los picos conservadores del ciclo
+    function computePeaks(omega, r, L, mTotal) {
+      let aMax = 0, FMax = 0, IMax = 0;
+      const N = 72;
+      for (let i = 0; i < N; i++) {
+        const k = kinematics((i * 2 * Math.PI) / N, r, L, omega);
+        const F = mTotal * k.a + PHYS.F_coul * Math.tanh(k.v / 0.005) + PHYS.c_riel * k.v;
+        aMax = Math.max(aMax, Math.abs(k.a));
+        FMax = Math.max(FMax, Math.abs(F));
+        IMax = Math.max(IMax, Math.abs(F * k.v) / (PHYS.eta * PHYS.Vcc));
+      }
+      return { aG: aMax / PHYS.g, F: FMax, tau: (FMax * r) / PHYS.eta, I: IMax };
+    }
+
+    // =========================================================================
+    // 13. REFERENCIAS DOM Y CONTROLES DE INTERFAZ
+    // =========================================================================
+    const rpmSlider = document.getElementById('rpm-slider');
+    const rpmCmdVal = document.getElementById('rpm-cmd-val');
+    const hzCmdLabel = document.getElementById('hz-cmd-label');
+    const radiusSlider = document.getElementById('radius-slider');
+    const radiusVal = document.getElementById('radius-val');
+    const strokeVal = document.getElementById('stroke-val');
+    const massSlider = document.getElementById('mass-slider');
+    const massVal = document.getElementById('mass-val');
+    const mtotalVal = document.getElementById('mtotal-val');
+    const kSlider = document.getElementById('k-slider');
+    const kVal = document.getElementById('k-val');
+    const sweepBtn = document.getElementById('sweep-btn');
+    const estopBtn = document.getElementById('estop-btn');
+    const statusBadge = document.getElementById('status-badge');
+    const statusText = document.getElementById('status-text');
+    const curveInfo = document.getElementById('curve-info');
+
+    function refreshCommandLabels() {
+      const rpm = state.rpmCmd;
+      rpmCmdVal.textContent = `${Math.round(rpm)} RPM`;
+      const f = rpm / 60;
+      const vEff = PHYS.Vcc * (rpm / PHYS.maxRPM);
+      hzCmdLabel.textContent = `${f.toFixed(2)} Hz · ${vEff.toFixed(1)} V ef.`;
+    }
+
+    function stopSweep() {
+      state.sweepActive = false;
+      sweepBtn.classList.remove('active');
+    }
+
+    function setRPM(val) {
+      if (state.estop) return;
+      stopSweep();
+      const rpm = Math.max(0, Math.min(PHYS.maxRPM, val));
+      state.rpmCmd = rpm;
+      rpmSlider.value = rpm;
+      refreshCommandLabels();
+    }
+
+    rpmSlider.addEventListener('input', (e) => {
+      if (state.estop) { rpmSlider.value = 0; return; }
+      stopSweep();
+      state.rpmCmd = parseFloat(e.target.value);
+      refreshCommandLabels();
+    });
+
+    function setTargetG(gTarget) {
+      if (state.estop) return;
+      const r = state.crankRadius;
+      const L = state.rodLength;
+      const omega = Math.sqrt((gTarget * PHYS.g) / (r * (1 + r / L)));
+      const rpm = (omega * 60) / (2 * Math.PI);
+      setRPM(Math.min(PHYS.maxRPM, Math.round(rpm)));
+    }
+
+    function toggleSweep() {
+      if (state.estop) return;
+      state.sweepActive = !state.sweepActive;
+      state.sweepTime = 0;
+      sweepBtn.classList.toggle('active', state.sweepActive);
+    }
+
+    function setEstopLed(active) {
+      const m = estopLed.material;
+      if (active) {
+        m.color.setHex(0xef4444);
+        m.emissive.setHex(0xb91c1c);
+      } else {
+        m.color.setHex(0x22c55e);
+        m.emissive.setHex(0x16a34a);
+      }
+    }
+
+    function toggleEstop() {
+      state.estop = !state.estop;
+      if (state.estop) {
+        stopSweep();
+        state.rpmCmd = 0;
+        state.sweepActive = false;
+        rpmSlider.value = 0;
+        rpmSlider.disabled = true;
+        refreshCommandLabels();
+        estopBtn.textContent = 'REINICIAR PARADA (LIBERAR)';
+        estopBtn.classList.add('armed');
+      } else {
+        rpmSlider.disabled = false;
+        estopBtn.textContent = 'PARADA DE EMERGENCIA';
+        estopBtn.classList.remove('armed');
+      }
+      setEstopLed(state.estop);
+    }
+
+    radiusSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      state.crankRadius = val / 100;
+      state.accelPeak = 0;
+      radiusVal.textContent = `${val.toFixed(1)} cm`;
+      strokeVal.textContent = `${(val * 2).toFixed(1)} cm`;
+    });
+
+    massSlider.addEventListener('input', (e) => {
+      state.loadMass = parseFloat(e.target.value);
+      massVal.textContent = `${state.loadMass.toFixed(0)} kg`;
+      mtotalVal.textContent = `${(state.loadMass + PHYS.m_plat).toFixed(0)} kg`;
+    });
+
+    kSlider.addEventListener('input', (e) => {
+      state.stiffnessLevel = parseInt(e.target.value, 10);
+      kVal.textContent = ['Baja', 'Media', 'Alta'][state.stiffnessLevel - 1];
+    });
+
+    // =========================================================================
+    // 14. BUCLE DE FÍSICA Y ACTUALIZACIÓN DEL MODELO 3D
+    // =========================================================================
+    let i2cFrame = 0;
+    let lastI2cX = null;
+
+    function updatePhysics(dt) {
+      dt = Math.min(dt, 0.05);
+
+      if (!state.estop && state.sweepActive) {
+        state.sweepTime += dt;
+        const rpm = 75 * (1 - Math.cos((2 * Math.PI * state.sweepTime) / 16));
+        state.rpmCmd = rpm;
+        rpmSlider.value = Math.round(rpm);
+        refreshCommandLabels();
+      }
+
+      const targetRPM = state.estop ? 0 : state.rpmCmd;
+      const targetOmega = (targetRPM * 2 * Math.PI) / 60;
+      const rate = targetOmega < state.omega ? 6.5 : 4.0;
+      const alpha = 1 - Math.exp(-dt * rate);
+      state.omega += (targetOmega - state.omega) * alpha;
+      if (targetOmega === 0 && Math.abs(state.omega) < 0.02) state.omega = 0;
+
+      state.currentRPM = (state.omega * 60) / (2 * Math.PI);
+      state.theta = (state.theta + state.omega * dt) % (2 * Math.PI);
+
+      const r = state.crankRadius;
+      const L = state.rodLength;
+      const mTotal = PHYS.m_plat + state.loadMass;
+      const k = kinematics(state.theta, r, L, state.omega);
+
+      const F = mTotal * k.a + PHYS.F_coul * Math.tanh(k.v / 0.005) + PHYS.c_riel * k.v;
+
+      state.xMM = k.x * 1000;
+      state.v = k.v;
+      state.accelG = k.a / PHYS.g;
+      if (Math.abs(state.accelG) > state.accelPeak) state.accelPeak = Math.abs(state.accelG);
+      state.forceBiela = F;
+      state.tauMotor = (Math.abs(F) * r) / PHYS.eta;              // cota conservadora
+      state.current = Math.abs(F * k.v) / (PHYS.eta * PHYS.Vcc);  // I = F·v/(η·V)
+      state.peaks = computePeaks(state.omega, r, L, mTotal);
+
+      histAcc += dt;
+      while (histAcc >= 1 / 60) {
+        histAcc -= 1 / 60;
+        pushHistory();
+      }
+
+      // Deflexión de la maqueta (oscilador de 1-GDL excitado por la base)
+      const kStruct = K_STRUCT[state.stiffnessLevel - 1];
+      const wn = Math.sqrt(kStruct / state.loadMass);
+      const beta = (2 * Math.PI * (state.currentRPM / 60)) / wn;
+      const damp = 0.1 * beta;
+      const dynF = 1 / Math.sqrt(Math.pow(1 - beta * beta, 2) + damp * damp);
+      const swayAmp = Math.min(0.04, (Math.abs(k.a) / (wn * wn)) * dynF);
+      const sway = Math.sin(state.theta - Math.atan2(damp, 1 - beta * beta)) * swayAmp;
+      state.deflectionMM = sway * 1000;
+      for (let i = 0; i < floorPlates.length; i++) {
+        floorPlates[i].position.x = sway * ((i + 1) / numFloors);
+      }
+    }
+
+    function updateScene() {
+      const r = state.crankRadius;
+      const L = state.rodLength;
+      const sinT = Math.sin(state.theta);
+      const cosT = Math.cos(state.theta);
+      const sqrtRad = Math.sqrt(Math.max(1e-9, L * L - r * r * sinT * sinT));
+
+      crankGroup.rotation.y = -state.theta;
+      crankPinGroup.position.set(r, 0.009, 0);
+
+      const px = CRANK_SHAFT_X + r * cosT + sqrtRad;
+      platform.position.x = px;
+      for (let i = 0; i < railBlocks.length; i++) {
+        railBlocks[i].mesh.position.x = px + railBlocks[i].dx;
+      }
+      for (let i = 0; i < railAdapters.length; i++) {
+        railAdapters[i].position.x = px;
+      }
+
+      const crankPinWorld = new THREE.Vector3();
+      crankPinGroup.getWorldPosition(crankPinWorld);
+      const wristPinWorld = new THREE.Vector3();
+      wristPin.getWorldPosition(wristPinWorld);
+
+      rodAssembly.position.copy(crankPinWorld);
+      rodAssembly.lookAt(wristPinWorld);
+
+      // Cable I²C flexible (cada 2 cuadros si la mesa se movió, para ahorrar GC en móvil)
+      i2cFrame++;
+      if ((i2cFrame & 1) === 0 && (lastI2cX === null || Math.abs(px - lastI2cX) > 0.0004)) {
+        lastI2cX = px;
+        i2cPoints[3].set(px + 0.19, 0.132, 0.19);
+        i2cCurve.points = i2cPoints;
+        i2cMesh.geometry.dispose();
+        i2cMesh.geometry = new THREE.TubeGeometry(i2cCurve, 28, 0.0014, 8, false);
+      }
+    }
+
+    // =========================================================================
+    // 15. TELEMETRÍA, SEMÁFORO Y GRÁFICAS
+    // =========================================================================
+    function setMetric(id, value, digits, unit) {
+      document.getElementById(id).innerHTML = `${value.toFixed(digits)} <span>${unit}</span>`;
+    }
+
+    let lastStatus = '';
+
+    function updateStatus() {
+      let cls = 'status-badge';
+      let txt = 'En espera';
+      if (state.estop) {
+        cls += ' estop';
+        txt = 'Paro de emergencia';
+      } else if (state.currentRPM > 1.0) {
+        cls += ' running';
+        txt = 'En marcha';
+      }
+      if (txt !== lastStatus) {
+        lastStatus = txt;
+        statusBadge.className = cls;
+        statusText.textContent = txt;
+      }
+    }
+
+    function setLimitRow(rowId, valId, value, limit, unit) {
+      const row = document.getElementById(rowId);
+      const ratio = value / limit;
+      row.classList.remove('warn', 'over');
+      if (ratio > 1.0) row.classList.add('over');
+      else if (ratio >= 0.7) row.classList.add('warn');
+      document.getElementById(valId).textContent = `${value.toFixed(2)} ${unit}`;
+    }
+
+    function updateTelemetry() {
+      const p = state.peaks;
+      setMetric('accel-display', state.accelG, 3, 'g');
+      setMetric('accel-peak-display', state.accelPeak, 3, 'g');
+      setMetric('rpm-display', state.currentRPM, 1, 'RPM');
+      setMetric('freq-display', state.currentRPM / 60, 2, 'Hz');
+      setMetric('x-display', state.xMM, 1, 'mm');
+      setMetric('v-display', state.v, 2, 'm/s');
+      setMetric('force-display', Math.abs(state.forceBiela), 1, 'N');
+      setMetric('current-display', state.current, 2, 'A');
+      setMetric('deflection-display', state.deflectionMM, 2, 'mm');
+
+      setLimitRow('lim-tau', 'lim-tau-val', p.tau, PHYS.tauLimit, 'N·m');
+      setLimitRow('lim-amp', 'lim-amp-val', p.I, PHYS.iNom, 'A');
+      setLimitRow('lim-fuse', 'lim-fuse-val', p.I, PHYS.iFuse, 'A');
+
+      updateStatus();
+    }
+
+    const scopeCanvas = document.getElementById('scope-canvas');
+    const scopeCtx = scopeCanvas.getContext('2d');
+    const curveCanvas = document.getElementById('curve-canvas');
+    const curveCtx = curveCanvas.getContext('2d');
+
+    function drawScope() {
+      const ctx = scopeCtx;
+      const w = scopeCanvas.width;
+      const h = scopeCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const lanes = [
+        { arr: histX, color: '#38bdf8', name: 'x', unit: 'mm', min: 4, digits: 1 },
+        { arr: histV, color: '#34d399', name: 'v', unit: 'm/s', min: 0.04, digits: 2 },
+        { arr: histA, color: '#fbbf24', name: 'a', unit: 'g', min: 0.04, digits: 3 }
+      ];
+      const laneH = h / lanes.length;
+
+      lanes.forEach((ln, idx) => {
+        const y0 = idx * laneH;
+        if (idx % 2 === 1) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+          ctx.fillRect(0, y0, w, laneH);
+        }
+
+        let maxAbs = ln.min;
+        for (let i = 0; i < ln.arr.length; i++) {
+          const a = Math.abs(ln.arr[i]);
+          if (a > maxAbs) maxAbs = a;
+        }
+        maxAbs *= 1.15;
+
+        const mid = y0 + laneH / 2;
+        const scale = (laneH / 2 - 16) / maxAbs;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, mid);
+        ctx.lineTo(w, mid);
+        ctx.stroke();
+
+        ctx.strokeStyle = ln.color;
+        ctx.lineWidth = 3.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        const n = ln.arr.length;
+        for (let i = 0; i < n; i++) {
+          const x = (i / (n - 1)) * w;
+          const y = mid - ln.arr[i] * scale;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        const cur = ln.arr[n - 1];
+        ctx.fillStyle = ln.color;
+        ctx.font = '700 26px ui-monospace, Menlo, Consolas, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${ln.name} ${cur.toFixed(ln.digits)} ${ln.unit}`, 12, y0 + 10);
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+        ctx.font = '600 20px ui-monospace, Menlo, Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`±${maxAbs.toFixed(ln.digits)} ${ln.unit}`, w - 12, y0 + 13);
+      });
+    }
+
+    function drawCurve() {
+      const ctx = curveCtx;
+      const w = curveCanvas.width;
+      const h = curveCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 64, padR = 22, padT = 24, padB = 52;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const fMax = 2.5;
+      const r = state.crankRadius;
+      const L = state.rodLength;
+      const aTop = aPeakG(fMax, r, L);
+      const yMax = Math.max(0.4, Math.ceil((aTop * 1.15) / 0.4) * 0.4);
+
+      const xOf = (f) => padL + (f / fMax) * plotW;
+      const yOf = (a) => padT + plotH - (a / yMax) * plotH;
+
+      // Cuadrícula y ejes
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.font = '600 20px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= 4; i++) {
+        const a = (yMax * i) / 4;
+        const y = yOf(a);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillText(a.toFixed(1), padL - 8, y);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let f = 0; f <= fMax + 1e-6; f += 0.5) {
+        const x = xOf(f);
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+        ctx.fillText(f.toFixed(1), x, padT + plotH + 8);
+      }
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.9)';
+      ctx.textAlign = 'right';
+      ctx.fillText('f (Hz)', w - padR, padT + plotH + 28);
+      ctx.textAlign = 'left';
+      ctx.fillText('a_pico (g)', padL, 4);
+
+      // Referencia 0.4 g
+      if (0.4 <= yMax) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([9, 7]);
+        const yRef = yOf(0.4);
+        ctx.beginPath();
+        ctx.moveTo(padL, yRef);
+        ctx.lineTo(padL + plotW, yRef);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.font = '600 18px ui-monospace, Menlo, Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('0.4 g', padL + plotW - 4, yOf(0.4) - 3);
+      }
+
+      // Curva teórica a_pico(f)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      const steps = 60;
+      for (let i = 0; i <= steps; i++) {
+        const f = (fMax * i) / steps;
+        const x = xOf(f);
+        const y = yOf(Math.min(yMax, aPeakG(f, r, L)));
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Punto de operación actual
+      const fNow = state.currentRPM / 60;
+      const aNow = aPeakG(fNow, r, L);
+      const mx = xOf(Math.min(fMax, Math.max(0, fNow)));
+      const my = yOf(Math.min(yMax, aNow));
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx, padT + plotH);
+      ctx.moveTo(mx, my);
+      ctx.lineTo(padL, my);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#0b1120';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(mx, my, 9, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+
+      curveInfo.textContent = `r ${(r * 100).toFixed(1)} cm · ${aNow.toFixed(2)} g @ ${fNow.toFixed(2)} Hz`;
+    }
+
+    // =========================================================================
+    // 16. AUTOCOMPROBACIÓN DE LA FÍSICA (asserts)
+    // =========================================================================
+    function runSelfCheck() {
+      const assert = (cond, msg) => { if (!cond) throw new Error(`Self-check falló: ${msg}`); };
+      const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+      const w150 = (2 * Math.PI * 150) / 60;
+      const k0 = kinematics(0, 0.02, 0.12, w150);
+      const kPi = kinematics(Math.PI, 0.02, 0.12, w150);
+      assert(near(k0.x, 0.02, 1e-9), 'x(0) debe ser +r');
+      assert(near(kPi.x, -0.02, 1e-9), 'x(π) debe ser -r');
+      assert(near(Math.abs(k0.a) / PHYS.g, aPeakG(2.5, 0.02, 0.12), 1e-6), 'a_pico(θ=0) debe coincidir con la fórmula');
+
+      const eps = 1e-5;
+      const th = 0.7;
+      const kc = kinematics(th, 0.02, 0.12, w150);
+      const kp = kinematics(th + eps, 0.02, 0.12, w150);
+      const km = kinematics(th - eps, 0.02, 0.12, w150);
+      const vNum = ((kp.x - km.x) / (2 * eps)) * w150;
+      const aNum = ((kp.x - 2 * kc.x + km.x) / (eps * eps)) * w150 * w150;
+      assert(near(vNum, kc.v, 1e-3), 'velocidad analítica vs numérica');
+      assert(near(aNum, kc.a, 1e-1), 'aceleración analítica vs numérica');
+
+      const mTotal = PHYS.m_plat + 20;
+      const p150 = computePeaks(w150, 0.02, 0.12, mTotal);
+      assert(p150.aG > 0.55 && p150.aG < 0.62, 'a_pico a 150 RPM y r=2 cm ≈ 0.59 g');
+      assert(p150.tau > 3.0, 'cota de par a 150 RPM y r=2 cm supera 3 N·m');
+      const p124 = computePeaks((2 * Math.PI * 124) / 60, 0.02, 0.12, mTotal);
+      assert(p124.tau < 3.0, 'cota de par a 124 RPM y r=2 cm queda bajo 3 N·m');
+
+      console.info('self-check OK', JSON.stringify({ a150: +p150.aG.toFixed(3), tau150: +p150.tau.toFixed(2), I150: +p150.I.toFixed(2) }));
+    }
+
+    // =========================================================================
+    // 17. RESIZE, INICIALIZACIÓN Y BUCLE PRINCIPAL
+    // =========================================================================
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => resizeRenderer()).observe(stage);
+    }
+    window.addEventListener('resize', resizeRenderer);
+    window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 250));
+
+    resizeRenderer();
+    initialCamera();
+    refreshCommandLabels();
+    runSelfCheck();
+
+    const clock = new THREE.Clock();
+    let chartAcc = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.5);
+
+      // Subpasos de 50 ms: la simulación mantiene tiempo real aunque caiga el FPS
+      let remaining = dt;
+      let steps = 0;
+      while (remaining > 1e-5 && steps < 10) {
+        const step = Math.min(remaining, 0.05);
+        updatePhysics(step);
+        remaining -= step;
+        steps++;
+      }
+      updateScene();
+      updateTelemetry();
+
+      if (cameraTween) {
+        cameraTween.t = Math.min(1, cameraTween.t + dt * 2.4);
+        const e = cameraTween.t * cameraTween.t * (3 - 2 * cameraTween.t);
+        camera.position.lerpVectors(cameraTween.startPos, cameraTween.endPos, e);
+        controls.target.lerpVectors(cameraTween.startTarget, cameraTween.endTarget, e);
+        if (cameraTween.t >= 1) cameraTween = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      chartAcc += dt;
+      if (chartAcc >= 0.05) {
+        chartAcc = 0;
+        drawScope();
+        drawCurve();
+      }
+    }
+
+    // Exponer estado para pruebas automatizadas
+    window.__sim = { state, PHYS, kinematics, aPeakG, computePeaks };
+
+    animate();
+  </script>
+</body>
+</html>
