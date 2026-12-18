@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b1120">
   <title>Gemelo Digital 3D — Simulador Sísmico Uniaxial v2</title>
+  <link rel="icon" href="data:,">
   <style>
     :root {
       --bg-dark: #0b1120;
@@ -164,12 +165,6 @@
     }
     .status-badge.running .status-dot { animation: pulse 1.5s infinite; }
 
-    .status-badge.estop {
-      background: rgba(244, 63, 94, 0.2);
-      color: #fda4af;
-      border-color: rgba(244, 63, 94, 0.55);
-    }
-
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
       50% { opacity: 0.4; transform: scale(1.3); }
@@ -229,10 +224,6 @@
       .btn-action:hover {
         background: rgba(56, 189, 248, 0.2);
         border-color: var(--accent);
-      }
-      .btn-action.emergency:hover {
-        background: var(--accent-rose);
-        color: #fff;
       }
       .bom-chip:hover {
         border-color: var(--accent);
@@ -356,22 +347,6 @@
       background: var(--accent);
       color: #041324;
       border-color: var(--accent);
-    }
-
-    .btn-action.emergency {
-      grid-column: 1 / -1;
-      background: rgba(244, 63, 94, 0.2);
-      border-color: rgba(244, 63, 94, 0.55);
-      color: #fda4af;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-    }
-
-    .btn-action.emergency.armed {
-      background: var(--accent-rose);
-      color: #fff;
-      border-color: #fda4af;
-      box-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
     }
 
     .bom-tag-list {
@@ -691,7 +666,7 @@
         <div class="status-badge" id="status-badge"><div class="status-dot"></div><span id="status-text">En espera</span></div>
         <div style="min-width:0">
           <h1>Simulador Sísmico Uniaxial (1-GDL) — Gemelo Digital v2</h1>
-          <p>Guías MGN12H · motorreductor 12 V ≈150 RPM · biela-manivela · 2× ESP32 ESP-NOW · MPU-6050</p>
+          <p>Guías telescópicas 45 kg · limpiaparabrisas 12 V + poleas 2.5:1 · biela-manivela · 2× ESP32 ESP-NOW · MPU-6050</p>
         </div>
       </div>
       <div class="camera-presets">
@@ -709,14 +684,18 @@
 
       <div class="control-group">
         <div class="control-label">
-          <span>Velocidad motor (objetivo)</span>
+          <span>Velocidad manivela (objetivo)</span>
           <span class="control-val" id="rpm-cmd-val">100 RPM</span>
         </div>
-        <input type="range" id="rpm-slider" min="0" max="150" value="100" step="1" aria-label="Velocidad objetivo del motor en RPM">
+        <input type="range" id="rpm-slider" min="0" max="150" value="100" step="1" aria-label="Velocidad objetivo de la manivela en RPM">
         <div class="hint-row">
           <span>0 RPM</span>
-          <span id="hz-cmd-label">1.67 Hz · 6.3 V ef.</span>
+          <span id="hz-cmd-label">1.67 Hz · 8.0 V ef.</span>
           <span>150 RPM</span>
+        </div>
+        <div class="hint-row">
+          <span>Motor ≈60 RPM máx.</span>
+          <span>Poleas 2.5:1 → manivela</span>
         </div>
       </div>
 
@@ -725,19 +704,11 @@
         <button class="btn-action" onclick="setTargetG(0.4)">Objetivo 0.4 g</button>
         <button class="btn-action" onclick="setRPM(150)">Máximo 150 RPM</button>
         <button class="btn-action" id="sweep-btn" onclick="toggleSweep()">Barrido 0→150</button>
-        <button class="btn-action emergency" id="estop-btn" onclick="toggleEstop()">PARADA DE EMERGENCIA</button>
       </div>
 
-      <div class="control-group">
-        <div class="control-label">
-          <span>Radio de manivela (r)</span>
-          <span class="control-val" id="radius-val">2.0 cm</span>
-        </div>
-        <input type="range" id="radius-slider" min="1.0" max="2.5" value="2.0" step="0.5" aria-label="Radio de manivela en centímetros">
-        <div class="hint-row">
-          <span>Carrera 2r: <strong id="stroke-val">4.0 cm</strong></span>
-          <span>Biela L = 12 cm</span>
-        </div>
+      <div class="hint-row">
+        <span>Manivela fija r = <strong>2.0 cm</strong></span>
+        <span>Carrera 4.0 cm · Biela L = 12 cm</span>
       </div>
 
       <div class="control-group">
@@ -764,19 +735,19 @@
         <div class="sub-title">Inspector de componentes (toca para enfocar)</div>
         <div class="bom-tag-list">
           <span class="bom-chip special" onclick="focusComponent('bearing')">608ZZ (2×)</span>
-          <span class="bom-chip special" onclick="focusComponent('nyloc')">Nyloc M8</span>
-          <span class="bom-chip" onclick="focusComponent('crank')">Manivela regulable</span>
+          <span class="bom-chip special" onclick="focusComponent('nyloc')">Nyloc M8 (2×)</span>
+          <span class="bom-chip" onclick="focusComponent('crank')">Manivela fija 2.0 cm</span>
           <span class="bom-chip" onclick="focusComponent('rod')">Biela L=12 cm</span>
-          <span class="bom-chip" onclick="focusComponent('motor')">Motor ≈150 RPM</span>
-          <span class="bom-chip" onclick="focusComponent('rails')">Rieles MGN12H</span>
+          <span class="bom-chip" onclick="focusComponent('motor')">Limpiaparabrisas 12V</span>
+          <span class="bom-chip" onclick="focusComponent('motor')">Poleas 2.5:1</span>
+          <span class="bom-chip" onclick="focusComponent('rails')">Guías telescópicas 45 kg</span>
           <span class="bom-chip" onclick="focusComponent('platform')">Plataforma</span>
           <span class="bom-chip" onclick="focusComponent('mpu')">MPU-6050</span>
           <span class="bom-chip" onclick="focusComponent('bts')">BTS7960</span>
           <span class="bom-chip" onclick="focusComponent('esp1')">ESP32 #1</span>
           <span class="bom-chip" onclick="focusComponent('esp2')">ESP32 #2 mando</span>
-          <span class="bom-chip" onclick="focusComponent('psu')">Fuente 12V 20A</span>
+          <span class="bom-chip" onclick="focusComponent('psu')">Fuente 12V ≥15A</span>
           <span class="bom-chip" onclick="focusComponent('fuse')">Fusible 15A</span>
-          <span class="bom-chip" onclick="focusComponent('estop')">Parada emergencia</span>
           <span class="bom-chip" onclick="focusComponent('board')">Tablero 30×30</span>
         </div>
       </div>
@@ -833,7 +804,7 @@
         <div class="sub-title">Semáforo de límites (pico teórico)</div>
         <div class="limit-row" id="lim-tau">
           <span class="dot"></span>
-          <span class="lim-name">Par motor (lím. 3.0 N·m)*</span>
+          <span class="lim-name">Par motor (lím. 8.0 N·m)*</span>
           <span class="lim-val" id="lim-tau-val">0.00 N·m</span>
         </div>
         <div class="limit-row" id="lim-amp">
@@ -846,7 +817,7 @@
           <span class="lim-name">Fusible (15 A)</span>
           <span class="lim-val" id="lim-fuse-val">0.00 A</span>
         </div>
-        <div class="small-note">*Cota conservadora τ = F<sub>pico</sub>·r / η. Por trabajo virtual el par real pico es ≈50% de esta cota. I = F·v/(η·V).</div>
+        <div class="small-note">*Cota conservadora τ<sub>motor</sub> = F<sub>pico</sub>·r·R/η (R = 2.5 poleas; límite 8 N·m en el eje del limpiaparabrisas). Por trabajo virtual el par real pico es ≈50% de esta cota. I = F·v/(η·V).</div>
       </div>
 
       <div class="chart-box">
@@ -864,7 +835,7 @@
     </section>
 
     <footer class="bottom-bar">
-      <span><strong>Modelo:</strong> cinemática exacta biela-manivela · MGN12H (F<sub>coul</sub> 6 N, c 2 N·s/m) · m = 23 kg · η = 0.7 · V = 12 V</span>
+      <span><strong>Modelo:</strong> cinemática exacta biela-manivela · guías telescópicas 45 kg (F<sub>coul</sub> 6 N, c 2 N·s/m) · limpiaparabrisas ≈60 RPM + poleas 2.5:1 · m = 23 kg · η = 0.7 · V = 12 V</span>
       <span>PC: arrastrar / rueda · Móvil: 1 dedo rotar, 2 dedos zoom</span>
     </footer>
   </div>
@@ -951,7 +922,7 @@
       rubberFoot: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.95, metalness: 0.0 }),
       steelRail: new THREE.MeshStandardMaterial({ color: 0xc0c8d4, roughness: 0.25, metalness: 0.85 }),
       chromePlate: new THREE.MeshStandardMaterial({ color: 0xd8e2ed, roughness: 0.15, metalness: 0.95 }),
-      mgnBlock: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.8 }),
+      drawerSlide: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.8 }),
       aluminumPlatform: new THREE.MeshStandardMaterial({ color: 0xccd6e0, roughness: 0.4, metalness: 0.6 }),
       motorBody: new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.5, metalness: 0.7 }),
       gearboxBody: new THREE.MeshStandardMaterial({ color: 0x5a6370, roughness: 0.35, metalness: 0.8 }),
@@ -971,11 +942,8 @@
       wireYellow: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5, metalness: 0.1 }),
       wireBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5, metalness: 0.1 }),
       acrylicStructure: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.85 }),
-      estopYellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.1 }),
-      estopRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 }),
       fuseYellow: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.15 }),
-      ledGreen: new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.2, roughness: 0.3 }),
-      ledRed: new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 1.2, roughness: 0.3 })
+      joyRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 })
     };
 
     const interactiveObjects = [];
@@ -1063,7 +1031,7 @@
     chassis.receiveShadow = !isCoarse;
     chassis.castShadow = !isCoarse;
     scene.add(chassis);
-    registerBOMObject(chassis, 'Chasis fijo (MDF 18 mm — 55×45 cm)', 'Base estructural de 55×45 cm con patas de goma; soporta el motor, el reductor y las guías MGN12H.');
+    registerBOMObject(chassis, 'Chasis fijo (MDF 18 mm — 55×45 cm)', 'Base estructural de 55×45 cm con patas de goma; soporta el limpiaparabrisas, las poleas y las guías telescópicas de 45 kg.');
 
     const footGeo = new THREE.CylinderGeometry(0.020, 0.022, 0.015, 20);
     [[-0.245, -0.195], [0.245, -0.195], [-0.245, 0.195], [0.245, 0.195]].forEach(([fx, fz]) => {
@@ -1074,11 +1042,13 @@
     });
 
     // =========================================================================
-    // 5. GUÍAS LINEALES MGN12 + 4 PATINES MGN12H Y PLATAFORMA MÓVIL
+    // 5. GUÍAS TELESCÓPICAS DE CAJÓN (45 KG) Y PLATAFORMA MÓVIL
     // =========================================================================
     const CRANK_SHAFT_X = -0.095;
+    const CRANK_R = 0.020;
+    const PULLEY_RATIO = 2.5;
     const ROD_LENGTH = 0.120;
-    const NEUTRAL_PLAT_X = CRANK_SHAFT_X + Math.sqrt(ROD_LENGTH * ROD_LENGTH - 0.020 * 0.020);
+    const NEUTRAL_PLAT_X = CRANK_SHAFT_X + Math.sqrt(ROD_LENGTH * ROD_LENGTH - CRANK_R * CRANK_R);
 
     // Elevadores de las guías (dejan libre la biela bajo la plataforma)
     const riserGeo = new THREE.BoxGeometry(0.44, 0.042, 0.018);
@@ -1089,36 +1059,34 @@
       scene.add(riser);
     });
 
-    // 2 rieles MGN12 de ~52 cm (z = ±0.18 m)
+    // 2 guías telescópicas de cajón de 45 kg (~52 cm, z = ±0.18 m)
     const railLen = 0.52;
-    const railGeo = new THREE.BoxGeometry(railLen, 0.010, 0.012);
+    const railGeo = new THREE.BoxGeometry(railLen, 0.024, 0.010);
     [-0.18, 0.18].forEach((z, i) => {
       const rail = new THREE.Mesh(railGeo, mats.steelRail);
-      rail.position.set(0.025, 0.080, z);
+      rail.position.set(0.025, 0.079, z);
       rail.castShadow = !isCoarse;
       scene.add(rail);
-      registerBOMObject(rail, `Riel lineal MGN12 ${i === 0 ? 'izquierdo' : 'derecho'} (~52 cm)`, 'Riel de acero endurecido con base rígida y plana (tornillos M3). Sustituye a las guías telescópicas de 45 kg. Se usan 2 rieles paralelos.');
+      registerBOMObject(rail, `Guía telescópica de cajón 45 kg ${i === 0 ? 'izquierda' : 'derecha'} (~52 cm)`, 'Guía telescópica de cajón para 45 kg (2 unidades, montadas de canto, paralelas y con topes). Sustituye a los rieles lineales del BOM original.');
     });
 
-    // 4 patines MGN12H + placas adaptadoras (2 por riel, solidarios a la plataforma)
-    const blockGeo = new THREE.BoxGeometry(0.050, 0.020, 0.027);
-    const adapterGeo = new THREE.BoxGeometry(0.36, 0.010, 0.034);
+    // Correderas interiores y placas adaptadoras (solidarias a la plataforma)
+    const blockGeo = new THREE.BoxGeometry(0.44, 0.014, 0.016);
+    const adapterGeo = new THREE.BoxGeometry(0.36, 0.019, 0.032);
     const railBlocks = [];
     const railAdapters = [];
     [-0.18, 0.18].forEach(z => {
+      const slider = new THREE.Mesh(blockGeo, mats.drawerSlide);
+      slider.position.set(NEUTRAL_PLAT_X, 0.089, z);
+      slider.castShadow = !isCoarse;
+      scene.add(slider);
+      railBlocks.push({ mesh: slider, dx: 0 });
       const adapter = new THREE.Mesh(adapterGeo, mats.gearboxBody);
-      adapter.position.set(NEUTRAL_PLAT_X, 0.110, z);
+      adapter.position.set(NEUTRAL_PLAT_X, 0.1055, z);
       scene.add(adapter);
       railAdapters.push(adapter);
-      [-0.085, 0.085].forEach(dx => {
-        const block = new THREE.Mesh(blockGeo, mats.mgnBlock);
-        block.position.set(NEUTRAL_PLAT_X + dx, 0.095, z);
-        block.castShadow = !isCoarse;
-        scene.add(block);
-        railBlocks.push({ mesh: block, dx });
-      });
     });
-    registerBOMObject(railBlocks[0].mesh, 'Patín MGN12H (×4)', 'Bloque lineal de recirculación de bolas sobre riel MGN12. 4 patines en total (2 por riel) dan rigidez y guiado uniaxial sin holgura.');
+    registerBOMObject(railBlocks[0].mesh, 'Corredera interior telescópica (×2)', 'Sección móvil de cada guía telescópica de cajón; acompaña a la plataforma en sus 4 cm de carrera. Se usan 2 guías en total.');
 
     // Plataforma móvil 45×45 cm (≈3 kg con herrajes)
     const platform = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.014, 0.45), mats.aluminumPlatform);
@@ -1126,7 +1094,7 @@
     platform.castShadow = !isCoarse;
     platform.receiveShadow = !isCoarse;
     scene.add(platform);
-    registerBOMObject(platform, 'Plataforma móvil (45×45 cm, ≈3 kg)', 'Mesa de ensayo sobre 4 patines MGN12H. La masa móvil total es plataforma (3 kg) + maqueta (5–20 kg) = 8–23 kg.');
+    registerBOMObject(platform, 'Plataforma móvil (45×45 cm, ≈3 kg)', 'Mesa de ensayo sobre 2 guías telescópicas de cajón de 45 kg. La masa móvil total es plataforma (3 kg) + maqueta (5–20 kg) = 8–23 kg.');
 
     // Horquilla y perno de arrastre bajo el centro de la plataforma
     const wristBracket = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.044), mats.gearboxBody);
@@ -1142,29 +1110,61 @@
     platform.add(wristPin);
 
     // =========================================================================
-    // 6. ACTUADOR: MOTORREDUCTOR 12 V (≈150 RPM, ≥3 N·m) + MANIVELA + BIELA
+    // 6. ACTUADOR: LIMPIAPARABRISAS 12 V (≈60 RPM) + POLEAS 2.5:1 + MANIVELA + BIELA
     // =========================================================================
     const motorGroup = new THREE.Group();
     motorGroup.position.set(0.0, 0.033, 0.0);
     scene.add(motorGroup);
 
-    const motorBracket = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.028, 0.068), mats.gearboxBody);
-    motorBracket.position.set(-0.20, 0.014, 0.0);
+    const motorBracket = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.018, 0.060), mats.gearboxBody);
+    motorBracket.position.set(-0.195, 0.009, 0.050);
     motorBracket.castShadow = !isCoarse;
     motorGroup.add(motorBracket);
 
-    const motorCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.11, 24), mats.motorBody);
+    const motorCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.085, 24), mats.motorBody);
     motorCyl.rotation.z = Math.PI / 2;
-    motorCyl.position.set(-0.20, 0.029, 0.0);
+    motorCyl.position.set(-0.195, 0.030, 0.050);
     motorCyl.castShadow = !isCoarse;
     motorGroup.add(motorCyl);
-    registerBOMObject(motorCyl, 'Motorreductor 12 V (≈150 RPM, ≥3 N·m)', 'Sinfín-corona 12 V DC. Objetivo: ~150 RPM a la salida, ≥3 N·m nominales (pico ≥5–6 N·m), ≤8 A nominales; fusible de 15 A. Verifica RPM y par reales con ficha o medición.');
+    registerBOMObject(motorCyl, 'Motor de limpiaparabrisas 12 V (≈60 RPM)', 'Un solo limpiaparabrisas 12 V (camioneta/SUV) con reductor integrado: ≈60 RPM en su eje y ≥8 N·m nominales (medir RPM y par reales). Con poleas 2.5:1 mueve la manivela hasta 150 RPM; ≤8 A de trabajo y 15–30 A si se atasca.');
 
-    const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.042, 0.064), mats.gearboxBody);
-    gearbox.position.set(-0.105, 0.021, 0.0);
+    const gearbox = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.038, 0.052), mats.gearboxBody);
+    gearbox.position.set(-0.128, 0.019, 0.050);
     gearbox.castShadow = !isCoarse;
     motorGroup.add(gearbox);
-    registerBOMObject(gearbox, 'Reductor sinfín-corona (η global ≈ 0.7)', 'Ubicado en Z = 0 bajo la plataforma. Multiplica el par del motor y transmite el movimiento al eje vertical de la manivela.');
+    registerBOMObject(gearbox, 'Reductor integrado del limpiaparabrisas', 'Caja sinfín-corona del propio limpiaparabrisas; entrega alto par a ≈60 RPM. No es un motor DC pelado ni un JGB37-520 chico para 23 kg y 0.4 g.');
+
+    const motorShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.016, 14), mats.bearingOuterSteel);
+    motorShaft.position.set(CRANK_SHAFT_X, 0.040, 0.050);
+    motorGroup.add(motorShaft);
+
+    const motorPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.006, 32), mats.chromePlate);
+    motorPulley.position.set(CRANK_SHAFT_X, 0.043, 0.050);
+    motorPulley.castShadow = !isCoarse;
+    motorGroup.add(motorPulley);
+    const pulleyMark = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.002, 10), mats.heatsink);
+    pulleyMark.position.set(0.013, 0.004, 0);
+    motorPulley.add(pulleyMark);
+    registerBOMObject(motorPulley, 'Poleas 2.5:1 + correa (motor → manivela)', 'Polea motriz Ø40 mm en el eje del limpiaparabrisas (≈60 RPM) y polea conducida Ø16 mm en la manivela (≈150 RPM). Multiplica la velocidad ×2.5 y divide el par disponible entre 2.5; usa correa dentada y poleas bien fijadas al eje.');
+
+    // Correa cerrada alrededor de ambas poleas (misma altura que su centro)
+    const beltPts = [];
+    const addArc = (zc, rad, a0, a1, n) => {
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n;
+        beltPts.push(new THREE.Vector3(CRANK_SHAFT_X + rad * Math.cos(a), 0.043, zc + rad * Math.sin(a)));
+      }
+    };
+    const dPulleys = 0.050;
+    const rMotorPulley = 0.020, rCrankPulley = 0.008;
+    const tangentA = Math.asin((rMotorPulley - rCrankPulley) / dPulleys);
+    addArc(0.050, rMotorPulley, Math.PI + tangentA, -tangentA, 16);
+    addArc(0.0, rCrankPulley, -tangentA, -Math.PI + tangentA, 12);
+    const beltCurve = new THREE.CatmullRomCurve3(beltPts, true, 'centripetal');
+    const belt = new THREE.Mesh(new THREE.TubeGeometry(beltCurve, 96, 0.0022, 6, true), mats.rubberFoot);
+    belt.castShadow = !isCoarse;
+    motorGroup.add(belt);
+    registerBOMObject(belt, 'Correa de transmisión (2.5:1)', 'Correa dentada/trapezoidal entre la polea del limpiaparabrisas y la de la manivela. Relación 2.5:1: 60 RPM en el motor → 150 RPM en la manivela.');
 
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 14), mats.bearingOuterSteel);
     shaft.position.set(CRANK_SHAFT_X, 0.046, 0.0);
@@ -1174,19 +1174,21 @@
     crankGroup.position.set(CRANK_SHAFT_X, 0.052, 0.0);
     motorGroup.add(crankGroup);
 
+    const crankPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 24), mats.chromePlate);
+    crankPulley.position.set(0, -0.009, 0);
+    crankGroup.add(crankPulley);
+
     const crankDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.006, 32), mats.brassGold);
     crankDisc.castShadow = !isCoarse;
     crankGroup.add(crankDisc);
-    registerBOMObject(crankDisc, 'Manivela regulable (r = 1.0 / 1.5 / 2.0 / 2.5 cm)', 'Disco con agujeros a 1.0, 1.5, 2.0 y 2.5 cm. La carrera horizontal es 2r (2–5 cm).');
+    registerBOMObject(crankDisc, 'Manivela fija (r = 2.0 cm)', 'Disco con un solo agujero a 2.0 cm del centro; carrera horizontal 2r = 4.0 cm. Perno de hombro M8 + Nyloc.');
 
-    [0.010, 0.015, 0.020, 0.025].forEach(rHole => {
-      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.007, 10), mats.heatsink);
-      hole.position.set(rHole, 0.0001, 0);
-      crankDisc.add(hole);
-    });
+    const crankHole = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.007, 10), mats.heatsink);
+    crankHole.position.set(CRANK_R, 0.0001, 0);
+    crankDisc.add(crankHole);
 
     const crankPinGroup = new THREE.Group();
-    crankPinGroup.position.set(0.020, 0.009, 0);
+    crankPinGroup.position.set(CRANK_R, 0.009, 0);
     crankGroup.add(crankPinGroup);
 
     const crankPinStud = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.016, 14), mats.boltThread);
@@ -1291,12 +1293,12 @@
       scene.add(bFoot);
     });
 
-    // Fuente switching 12 V 20 A
+    // Fuente económica 12 V ≥15 A (switching o ATX usada)
     const psu = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.11), mats.psuCase);
     psu.position.set(-0.065, BOARD_Y + 0.025, 0.39);
     psu.castShadow = !isCoarse;
     scene.add(psu);
-    registerBOMObject(psu, 'Fuente switching 12 V 20 A (240 W)', 'Alimenta el motorreductor y la electrónica. Un fusible de 15 A protege la línea DC del motor.');
+    registerBOMObject(psu, 'Fuente 12 V ≥15 A (económica o ATX usada)', 'Alimenta el motor y la electrónica. Opciones económicas: fuente switching 12 V ≥15 A o ATX usada con riel de 12 V ≥15 A. Acompaña breaker AC y cable con enchufe y tierra; el fusible DC de 15 A protege la rama del motor.');
 
     const psuTerminal = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.08), mats.motorBody);
     psuTerminal.position.set(0.083, -0.012, 0.0);
@@ -1318,25 +1320,7 @@
     const fuseBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.010), mats.fuseYellow);
     fuseBody.position.y = 0.014;
     fuseGroup.add(fuseBody);
-    registerBOMObject(fuseBody, 'Fusible DC 15 A + portafusible', 'Protege la rama de potencia del motor (≤8 A nominales). El semáforo avisa si la corriente pico estimada se acerca a 15 A.');
-
-    // Parada de emergencia (seta roja + LED de estado, esquina exterior visible)
-    const estopGroup = new THREE.Group();
-    estopGroup.position.set(0.115, BOARD_Y, 0.55);
-    scene.add(estopGroup);
-    const estopBase = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.008, 0.046), mats.estopYellow);
-    estopBase.position.y = 0.004;
-    estopGroup.add(estopBase);
-    const estopStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 16), mats.motorBody);
-    estopStem.position.y = 0.012;
-    estopGroup.add(estopStem);
-    const estopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.017, 0.012, 24), mats.estopRed);
-    estopCap.position.y = 0.023;
-    estopGroup.add(estopCap);
-    registerBOMObject(estopCap, 'Parada de emergencia', 'Corta la orden de marcha al instante (y debe cortar la potencia del motor en el cableado real). Púlsala de nuevo para liberar.');
-    const estopLed = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 12), mats.ledGreen.clone());
-    estopLed.position.set(-0.032, 0.004, 0.0);
-    estopGroup.add(estopLed);
+    registerBOMObject(fuseBody, 'Fusible DC 15 A + portafusible', 'Protege la rama de potencia del motor (≤8 A nominales; el limpiaparabrisas puede pedir 15–30 A en atasco, así que usa arranque suave por PWM). El semáforo avisa si la corriente pico estimada se acerca a 15 A.');
 
     // Driver BTS7960
     const btsGroup = new THREE.Group();
@@ -1344,7 +1328,7 @@
     scene.add(btsGroup);
     const btsPcb = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.005, 0.052), mats.pcbBlack);
     btsGroup.add(btsPcb);
-    registerBOMObject(btsPcb, 'Driver puente H BTS7960 (43 A)', 'Recibe PWM de 3.3 V desde el ESP32 #1 y alimenta el motor con 12 V. Muy por encima de los ≤8 A nominales del motor.');
+    registerBOMObject(btsPcb, 'Driver puente H BTS7960 (43 A)', 'Recibe PWM de 3.3 V desde el ESP32 #1 y alimenta el motor con 12 V. Añade capacitor de 1000 µF/25 V en la alimentación para picos de arranque; soporta 43 A, muy por encima de los ≤8 A nominales del limpiaparabrisas.');
     const sinkGeo = new THREE.BoxGeometry(0.018, 0.026, 0.042);
     [-0.014, 0.014].forEach(sx => {
       const sink = new THREE.Mesh(sinkGeo, mats.heatsink);
@@ -1356,7 +1340,7 @@
     const lm2596 = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.012, 0.022), mats.pcbBlue);
     lm2596.position.set(0.128, BOARD_Y + 0.008, 0.475);
     scene.add(lm2596);
-    registerBOMObject(lm2596, 'Regulador step-down LM2596 (12 V → 5 V)', 'Alimenta la electrónica lógica desde la fuente de 12 V.');
+    registerBOMObject(lm2596, 'Regulador step-down LM2596 (12 V → 5 V)', 'Alimenta la electrónica lógica de 3.3 V (ESP32) desde la fuente de 12 V.');
     const coil = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.003, 8, 16), mats.brassGold);
     coil.rotation.x = Math.PI / 2;
     coil.position.set(-0.008, 0.010, 0);
@@ -1394,7 +1378,7 @@
     const joyBase = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.006, 16), mats.motorBody);
     joyBase.position.set(-0.027, 0.011, 0);
     remoteGroup.add(joyBase);
-    const joyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.010, 12), mats.estopRed);
+    const joyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.010, 12), mats.joyRed);
     joyStick.position.set(-0.027, 0.019, 0);
     remoteGroup.add(joyStick);
 
@@ -1409,10 +1393,9 @@
       return mesh;
     }
 
-    // Fuente +12V → fusible 15 A → parada de emergencia → BTS7960
+    // Fuente +12V → fusible 15 A → BTS7960
     createCable([[0.018, 0.048, 0.425], [0.03, 0.06, 0.50], [0.045, 0.052, 0.548]], mats.wireRed, 0.0022);
-    createCable([[0.063, 0.046, 0.552], [0.085, 0.058, 0.562], [0.10, 0.046, 0.552]], mats.wireRed, 0.0022);
-    createCable([[0.095, 0.046, 0.535], [0.09, 0.062, 0.52], [0.088, 0.05, 0.502]], mats.wireRed, 0.0022);
+    createCable([[0.063, 0.046, 0.552], [0.085, 0.058, 0.54], [0.092, 0.05, 0.51], [0.088, 0.05, 0.502]], mats.wireRed, 0.0022);
     // Fuente GND → BTS7960
     createCable([[0.015, 0.044, 0.405], [0.03, 0.052, 0.43], [0.06, 0.05, 0.456]], mats.wireBlack, 0.0022);
     // Fuente 12V → LM2596
@@ -1517,7 +1500,7 @@
       nyloc: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
       crank: { target: [-0.035, 0.094, 0.0], offset: [-0.15, 0.15, 0.27], xray: true },
       rod: { target: [-0.035, 0.094, 0.04], offset: [-0.19, 0.15, 0.26], xray: true },
-      motor: { target: [-0.18, 0.065, 0.0], offset: [-0.24, 0.155, 0.24] },
+      motor: { target: [-0.14, 0.075, 0.03], offset: [-0.24, 0.155, 0.24], xray: true },
       rails: { target: [0.025, 0.085, 0.18], offset: [0.255, 0.155, 0.24], xray: true },
       platform: { target: [0.025, 0.122, 0.0], offset: [0.325, 0.328, 0.48] },
       mpu: { target: [0.21, 0.132, 0.19], offset: [0.13, 0.148, 0.17] },
@@ -1526,7 +1509,6 @@
       esp2: { target: [0.075, 0.045, 0.31], offset: [0.06, 0.20, -0.10] },
       psu: { target: [-0.065, 0.06, 0.39], offset: [-0.33, 0.22, 0.23] },
       fuse: { target: [0.045, 0.045, 0.552], offset: [0.02, 0.16, 0.17] },
-      estop: { target: [0.115, 0.05, 0.55], offset: [0.10, 0.18, 0.16] },
       board: { target: [0.0, 0.04, 0.43], offset: [0.0, 0.36, 0.42] }
     };
 
@@ -1621,13 +1603,14 @@
     const PHYS = {
       Vcc: 12.0,
       eta: 0.70,
-      maxRPM: 150.0,
-      tauLimit: 3.0,   // N·m nominales a la salida del reductor (mínimo exigido)
-      iNom: 8.0,       // A nominales del motor
-      iFuse: 15.0,     // A del fusible DC
-      F_coul: 6.0,     // N coulomb de fricción en guías MGN12H
-      c_riel: 2.0,     // N·s/m fricción viscosa
-      m_plat: 3.0,     // kg plataforma MDF + herrajes
+      maxRPM: 150.0,    // manivela; el motor va a ≈60 RPM con poleas 2.5:1
+      ratio: PULLEY_RATIO,  // relación de poleas: motor → manivela (multiplica RPM)
+      tauLimit: 8.0,    // N·m nominales en el eje del limpiaparabrisas (verificar con ficha/medición)
+      iNom: 8.0,        // A nominales del limpiaparabrisas
+      iFuse: 15.0,      // A del fusible DC
+      F_coul: 6.0,      // N coulomb de fricción estimada en las 2 guías telescópicas 45 kg
+      c_riel: 2.0,      // N·s/m fricción viscosa
+      m_plat: 3.0,      // kg plataforma MDF + herrajes
       g: 9.81
     };
 
@@ -1635,11 +1618,11 @@
 
     const state = {
       rpmCmd: 100,
-      crankRadius: 0.020,
       rodLength: 0.120,
       loadMass: 20.0,
       stiffnessLevel: 2,
       theta: 0.0,
+      motorTheta: 0.0,
       omega: 0.0,
       currentRPM: 0.0,
       xMM: 0.0,
@@ -1653,8 +1636,7 @@
       deflectionMM: 0.0,
       sweepActive: false,
       sweepTime: 0.0,
-      xrayMode: false,
-      estop: false
+      xrayMode: false
     };
 
     const HIST_MAX = 180; // 180 muestras a 60 Hz = ventana de 3 s
@@ -1699,7 +1681,7 @@
         FMax = Math.max(FMax, Math.abs(F));
         IMax = Math.max(IMax, Math.abs(F * k.v) / (PHYS.eta * PHYS.Vcc));
       }
-      return { aG: aMax / PHYS.g, F: FMax, tau: (FMax * r) / PHYS.eta, I: IMax };
+      return { aG: aMax / PHYS.g, F: FMax, tau: (FMax * r * PHYS.ratio) / PHYS.eta, I: IMax };
     }
 
     // =========================================================================
@@ -1708,16 +1690,12 @@
     const rpmSlider = document.getElementById('rpm-slider');
     const rpmCmdVal = document.getElementById('rpm-cmd-val');
     const hzCmdLabel = document.getElementById('hz-cmd-label');
-    const radiusSlider = document.getElementById('radius-slider');
-    const radiusVal = document.getElementById('radius-val');
-    const strokeVal = document.getElementById('stroke-val');
     const massSlider = document.getElementById('mass-slider');
     const massVal = document.getElementById('mass-val');
     const mtotalVal = document.getElementById('mtotal-val');
     const kSlider = document.getElementById('k-slider');
     const kVal = document.getElementById('k-val');
     const sweepBtn = document.getElementById('sweep-btn');
-    const estopBtn = document.getElementById('estop-btn');
     const statusBadge = document.getElementById('status-badge');
     const statusText = document.getElementById('status-text');
     const curveInfo = document.getElementById('curve-info');
@@ -1736,7 +1714,6 @@
     }
 
     function setRPM(val) {
-      if (state.estop) return;
       stopSweep();
       const rpm = Math.max(0, Math.min(PHYS.maxRPM, val));
       state.rpmCmd = rpm;
@@ -1745,15 +1722,13 @@
     }
 
     rpmSlider.addEventListener('input', (e) => {
-      if (state.estop) { rpmSlider.value = 0; return; }
       stopSweep();
       state.rpmCmd = parseFloat(e.target.value);
       refreshCommandLabels();
     });
 
     function setTargetG(gTarget) {
-      if (state.estop) return;
-      const r = state.crankRadius;
+      const r = CRANK_R;
       const L = state.rodLength;
       const omega = Math.sqrt((gTarget * PHYS.g) / (r * (1 + r / L)));
       const rpm = (omega * 60) / (2 * Math.PI);
@@ -1761,49 +1736,10 @@
     }
 
     function toggleSweep() {
-      if (state.estop) return;
       state.sweepActive = !state.sweepActive;
       state.sweepTime = 0;
       sweepBtn.classList.toggle('active', state.sweepActive);
     }
-
-    function setEstopLed(active) {
-      const m = estopLed.material;
-      if (active) {
-        m.color.setHex(0xef4444);
-        m.emissive.setHex(0xb91c1c);
-      } else {
-        m.color.setHex(0x22c55e);
-        m.emissive.setHex(0x16a34a);
-      }
-    }
-
-    function toggleEstop() {
-      state.estop = !state.estop;
-      if (state.estop) {
-        stopSweep();
-        state.rpmCmd = 0;
-        state.sweepActive = false;
-        rpmSlider.value = 0;
-        rpmSlider.disabled = true;
-        refreshCommandLabels();
-        estopBtn.textContent = 'REINICIAR PARADA (LIBERAR)';
-        estopBtn.classList.add('armed');
-      } else {
-        rpmSlider.disabled = false;
-        estopBtn.textContent = 'PARADA DE EMERGENCIA';
-        estopBtn.classList.remove('armed');
-      }
-      setEstopLed(state.estop);
-    }
-
-    radiusSlider.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      state.crankRadius = val / 100;
-      state.accelPeak = 0;
-      radiusVal.textContent = `${val.toFixed(1)} cm`;
-      strokeVal.textContent = `${(val * 2).toFixed(1)} cm`;
-    });
 
     massSlider.addEventListener('input', (e) => {
       state.loadMass = parseFloat(e.target.value);
@@ -1825,7 +1761,7 @@
     function updatePhysics(dt) {
       dt = Math.min(dt, 0.05);
 
-      if (!state.estop && state.sweepActive) {
+      if (state.sweepActive) {
         state.sweepTime += dt;
         const rpm = 75 * (1 - Math.cos((2 * Math.PI * state.sweepTime) / 16));
         state.rpmCmd = rpm;
@@ -1833,7 +1769,7 @@
         refreshCommandLabels();
       }
 
-      const targetRPM = state.estop ? 0 : state.rpmCmd;
+      const targetRPM = state.rpmCmd;
       const targetOmega = (targetRPM * 2 * Math.PI) / 60;
       const rate = targetOmega < state.omega ? 6.5 : 4.0;
       const alpha = 1 - Math.exp(-dt * rate);
@@ -1842,8 +1778,9 @@
 
       state.currentRPM = (state.omega * 60) / (2 * Math.PI);
       state.theta = (state.theta + state.omega * dt) % (2 * Math.PI);
+      state.motorTheta = (state.motorTheta + (state.omega / PHYS.ratio) * dt) % (2 * Math.PI);
 
-      const r = state.crankRadius;
+      const r = CRANK_R;
       const L = state.rodLength;
       const mTotal = PHYS.m_plat + state.loadMass;
       const k = kinematics(state.theta, r, L, state.omega);
@@ -1855,7 +1792,7 @@
       state.accelG = k.a / PHYS.g;
       if (Math.abs(state.accelG) > state.accelPeak) state.accelPeak = Math.abs(state.accelG);
       state.forceBiela = F;
-      state.tauMotor = (Math.abs(F) * r) / PHYS.eta;              // cota conservadora
+      state.tauMotor = (Math.abs(F) * r * PHYS.ratio) / PHYS.eta;  // cota conservadora en el eje del limpiaparabrisas
       state.current = Math.abs(F * k.v) / (PHYS.eta * PHYS.Vcc);  // I = F·v/(η·V)
       state.peaks = computePeaks(state.omega, r, L, mTotal);
 
@@ -1880,13 +1817,14 @@
     }
 
     function updateScene() {
-      const r = state.crankRadius;
+      const r = CRANK_R;
       const L = state.rodLength;
       const sinT = Math.sin(state.theta);
       const cosT = Math.cos(state.theta);
       const sqrtRad = Math.sqrt(Math.max(1e-9, L * L - r * r * sinT * sinT));
 
       crankGroup.rotation.y = -state.theta;
+      motorPulley.rotation.y = -state.motorTheta;
       crankPinGroup.position.set(r, 0.009, 0);
 
       const px = CRANK_SHAFT_X + r * cosT + sqrtRad;
@@ -1929,10 +1867,7 @@
     function updateStatus() {
       let cls = 'status-badge';
       let txt = 'En espera';
-      if (state.estop) {
-        cls += ' estop';
-        txt = 'Paro de emergencia';
-      } else if (state.currentRPM > 1.0) {
+      if (state.currentRPM > 1.0) {
         cls += ' running';
         txt = 'En marcha';
       }
@@ -2050,7 +1985,7 @@
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
       const fMax = 2.5;
-      const r = state.crankRadius;
+      const r = CRANK_R;
       const L = state.rodLength;
       const aTop = aPeakG(fMax, r, L);
       const yMax = Math.max(0.4, Math.ceil((aTop * 1.15) / 0.4) * 0.4);
@@ -2183,9 +2118,9 @@
       const mTotal = PHYS.m_plat + 20;
       const p150 = computePeaks(w150, 0.02, 0.12, mTotal);
       assert(p150.aG > 0.55 && p150.aG < 0.62, 'a_pico a 150 RPM y r=2 cm ≈ 0.59 g');
-      assert(p150.tau > 3.0, 'cota de par a 150 RPM y r=2 cm supera 3 N·m');
+      assert(p150.tau > PHYS.tauLimit, 'cota de par exigido al limpiaparabrisas a 150 RPM supera 8 N·m');
       const p124 = computePeaks((2 * Math.PI * 124) / 60, 0.02, 0.12, mTotal);
-      assert(p124.tau < 3.0, 'cota de par a 124 RPM y r=2 cm queda bajo 3 N·m');
+      assert(p124.tau < PHYS.tauLimit, 'cota de par exigido al limpiaparabrisas a 124 RPM queda bajo 8 N·m');
 
       console.info('self-check OK', JSON.stringify({ a150: +p150.aG.toFixed(3), tau150: +p150.tau.toFixed(2), I150: +p150.I.toFixed(2) }));
     }
