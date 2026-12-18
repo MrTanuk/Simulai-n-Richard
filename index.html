@@ -735,20 +735,34 @@
         <div class="sub-title">Inspector de componentes (toca para enfocar)</div>
         <div class="bom-tag-list">
           <span class="bom-chip special" onclick="focusComponent('bearing')">608ZZ (2×)</span>
+          <span class="bom-chip special" onclick="focusComponent('bolts')">Pernos M8 (2×)</span>
           <span class="bom-chip special" onclick="focusComponent('nyloc')">Nyloc M8 (2×)</span>
+          <span class="bom-chip special" onclick="focusComponent('washers')">Arandelas M8 (2×)</span>
           <span class="bom-chip" onclick="focusComponent('crank')">Manivela fija 2.0 cm</span>
           <span class="bom-chip" onclick="focusComponent('rod')">Biela L=12 cm</span>
           <span class="bom-chip" onclick="focusComponent('motor')">Limpiaparabrisas 12V</span>
-          <span class="bom-chip" onclick="focusComponent('motor')">Poleas 2.5:1</span>
+          <span class="bom-chip" onclick="focusComponent('pulleys')">Poleas 2.5:1 + correa</span>
           <span class="bom-chip" onclick="focusComponent('rails')">Guías telescópicas 45 kg</span>
-          <span class="bom-chip" onclick="focusComponent('platform')">Plataforma</span>
+          <span class="bom-chip" onclick="focusComponent('platform')">Plataforma móvil</span>
+          <span class="bom-chip" onclick="focusComponent('chassis')">Chasis MDF</span>
+          <span class="bom-chip" onclick="focusComponent('screws')">Tornillería MDF</span>
+          <span class="bom-chip" onclick="focusComponent('feet')">Patas de goma</span>
+          <span class="bom-chip" onclick="focusComponent('board')">Tablero 30×30</span>
           <span class="bom-chip" onclick="focusComponent('mpu')">MPU-6050</span>
           <span class="bom-chip" onclick="focusComponent('bts')">BTS7960</span>
+          <span class="bom-chip" onclick="focusComponent('capacitor')">Capacitor 1000 µF</span>
+          <span class="bom-chip" onclick="focusComponent('lm2596')">LM2596</span>
+          <span class="bom-chip" onclick="focusComponent('proto')">Protoboard</span>
+          <span class="bom-chip" onclick="focusComponent('dupont')">Cables Dupont</span>
           <span class="bom-chip" onclick="focusComponent('esp1')">ESP32 #1</span>
           <span class="bom-chip" onclick="focusComponent('esp2')">ESP32 #2 mando</span>
+          <span class="bom-chip" onclick="focusComponent('usb')">Cables USB (2×)</span>
           <span class="bom-chip" onclick="focusComponent('psu')">Fuente 12V ≥15A</span>
           <span class="bom-chip" onclick="focusComponent('fuse')">Fusible 15A</span>
-          <span class="bom-chip" onclick="focusComponent('board')">Tablero 30×30</span>
+          <span class="bom-chip" onclick="focusComponent('breaker')">Breaker AC</span>
+          <span class="bom-chip" onclick="focusComponent('ac')">Cable AC + enchufe</span>
+          <span class="bom-chip" onclick="focusComponent('umbilical')">Umbilical AWG14</span>
+          <span class="bom-chip" onclick="focusComponent('i2c')">Cable I²C 4 hilos</span>
         </div>
       </div>
     </section>
@@ -923,7 +937,7 @@
       steelRail: new THREE.MeshStandardMaterial({ color: 0xc0c8d4, roughness: 0.25, metalness: 0.85 }),
       chromePlate: new THREE.MeshStandardMaterial({ color: 0xd8e2ed, roughness: 0.15, metalness: 0.95 }),
       drawerSlide: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.8 }),
-      aluminumPlatform: new THREE.MeshStandardMaterial({ color: 0xccd6e0, roughness: 0.4, metalness: 0.6 }),
+      mdfPlatform: new THREE.MeshStandardMaterial({ color: 0xa1764a, roughness: 0.85, metalness: 0.05 }),
       motorBody: new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.5, metalness: 0.7 }),
       gearboxBody: new THREE.MeshStandardMaterial({ color: 0x5a6370, roughness: 0.35, metalness: 0.8 }),
       brassGold: new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.8 }),
@@ -943,7 +957,10 @@
       wireBlue: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5, metalness: 0.1 }),
       acrylicStructure: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.85 }),
       fuseYellow: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.15 }),
-      joyRed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.1 })
+      wireGreen: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5, metalness: 0.1 }),
+      capacitorSleeve: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45, metalness: 0.2 }),
+      laptopShell: new THREE.MeshStandardMaterial({ color: 0x273244, roughness: 0.5, metalness: 0.55 }),
+      laptopScreen: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.15, emissive: 0x1d4ed8, emissiveIntensity: 0.12 })
     };
 
     const interactiveObjects = [];
@@ -1033,13 +1050,28 @@
     scene.add(chassis);
     registerBOMObject(chassis, 'Chasis fijo (MDF 18 mm — 55×45 cm)', 'Base estructural de 55×45 cm con patas de goma; soporta el limpiaparabrisas, las poleas y las guías telescópicas de 45 kg.');
 
+    const rubberFeetGroup = new THREE.Group();
+    scene.add(rubberFeetGroup);
+
     const footGeo = new THREE.CylinderGeometry(0.020, 0.022, 0.015, 20);
     [[-0.245, -0.195], [0.245, -0.195], [-0.245, 0.195], [0.245, 0.195]].forEach(([fx, fz]) => {
       const foot = new THREE.Mesh(footGeo, mats.rubberFoot);
       foot.position.set(fx, 0.0075, fz);
       foot.castShadow = !isCoarse;
-      scene.add(foot);
+      rubberFeetGroup.add(foot);
     });
+
+    // Tornillería de madera: fijación de guías y placas al MDF
+    const woodScrewsGroup = new THREE.Group();
+    scene.add(woodScrewsGroup);
+    const screwHeadGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.0015, 12);
+    const addScrew = (x, y, z) => {
+      const head = new THREE.Mesh(screwHeadGeo, mats.bearingOuterSteel);
+      head.position.set(x, y, z);
+      woodScrewsGroup.add(head);
+    };
+    [[-0.25, 0.0338, -0.20], [0.25, 0.0338, -0.20], [-0.25, 0.0338, 0.20], [0.25, 0.0338, 0.20]].forEach(([sx, sy, sz]) => addScrew(sx, sy, sz));
+    registerBOMObject(woodScrewsGroup, 'Tornillería de madera (MDF)', 'Tornillos de madera para fijar las guías telescópicas, las placas adaptadoras y el tablero auxiliar al MDF de 18 mm. Revisa el apriete después de las primeras pruebas.');
 
     // =========================================================================
     // 5. GUÍAS TELESCÓPICAS DE CAJÓN (45 KG) Y PLATAFORMA MÓVIL
@@ -1088,13 +1120,18 @@
     });
     registerBOMObject(railBlocks[0].mesh, 'Corredera interior telescópica (×2)', 'Sección móvil de cada guía telescópica de cajón; acompaña a la plataforma en sus 4 cm de carrera. Se usan 2 guías en total.');
 
-    // Plataforma móvil 45×45 cm (≈3 kg con herrajes)
-    const platform = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.014, 0.45), mats.aluminumPlatform);
+    // Plataforma móvil 45×45 cm en MDF 18 mm (≈3 kg con herrajes)
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.014, 0.45), mats.mdfPlatform);
     platform.position.set(NEUTRAL_PLAT_X, 0.122, 0.0);
     platform.castShadow = !isCoarse;
     platform.receiveShadow = !isCoarse;
     scene.add(platform);
-    registerBOMObject(platform, 'Plataforma móvil (45×45 cm, ≈3 kg)', 'Mesa de ensayo sobre 2 guías telescópicas de cajón de 45 kg. La masa móvil total es plataforma (3 kg) + maqueta (5–20 kg) = 8–23 kg.');
+    registerBOMObject(platform, 'Plataforma móvil (MDF 18 mm, 45×45 cm, ≈3 kg)', 'Mesa de ensayo en MDF 18 mm sobre 2 guías telescópicas de cajón de 45 kg. La masa móvil total es plataforma (3 kg) + maqueta (5–20 kg) = 8–23 kg.');
+    [[-0.20, 0.0075, -0.20], [0.20, 0.0075, -0.20], [-0.20, 0.0075, 0.20], [0.20, 0.0075, 0.20]].forEach(([sx, sy, sz]) => {
+      const head = new THREE.Mesh(screwHeadGeo, mats.bearingOuterSteel);
+      head.position.set(sx, sy, sz);
+      platform.add(head);
+    });
 
     // Horquilla y perno de arrastre bajo el centro de la plataforma
     const wristBracket = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.044), mats.gearboxBody);
@@ -1104,6 +1141,7 @@
     const wristShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.022, 14), mats.boltThread);
     wristShaft.position.set(0, -0.024, 0);
     platform.add(wristShaft);
+    registerBOMObject(wristShaft, 'Perno de hombro M8 (×2)', 'Perno/casquillo de hombro M8 liso en la zona del rodamiento 608ZZ; une la biela con la horquilla de la plataforma mediante tuerca Nyloc M8 y arandela. Revisa el apriete tras las primeras pruebas.');
 
     const wristPin = new THREE.Group();
     wristPin.position.set(0, -0.028, 0);
@@ -1177,11 +1215,12 @@
     const crankPulley = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.006, 24), mats.chromePlate);
     crankPulley.position.set(0, -0.009, 0);
     crankGroup.add(crankPulley);
+    registerBOMObject(crankPulley, 'Polea conducida Ø16 mm (manivela)', 'Polea conducida de Ø16 mm fijada al eje de la manivela; con la polea motriz de Ø40 mm del limpiaparabrisas forma la relación 2.5:1.');
 
     const crankDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.006, 32), mats.brassGold);
     crankDisc.castShadow = !isCoarse;
     crankGroup.add(crankDisc);
-    registerBOMObject(crankDisc, 'Manivela fija (r = 2.0 cm)', 'Disco con un solo agujero a 2.0 cm del centro; carrera horizontal 2r = 4.0 cm. Perno de hombro M8 + Nyloc.');
+    registerBOMObject(crankDisc, 'Manivela fija (r = 2.0 cm)', 'Disco con un solo agujero a 2.0 cm del centro; carrera horizontal 2r = 4.0 cm. Fabricar en aluminio/acero o impresión 3D robusta; se fija con perno de hombro M8 + Nyloc.');
 
     const crankHole = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.007, 10), mats.heatsink);
     crankHole.position.set(CRANK_R, 0.0001, 0);
@@ -1194,6 +1233,7 @@
     const crankPinStud = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.016, 14), mats.boltThread);
     crankPinStud.position.set(0, -0.004, 0);
     crankPinGroup.add(crankPinStud);
+    registerBOMObject(crankPinStud, 'Perno de hombro M8 (×2)', 'Perno/casquillo de hombro M8 liso en la zona del rodamiento 608ZZ; une la manivela con la biela mediante tuerca Nyloc M8 y arandela. Revisa el apriete tras las primeras pruebas.');
 
     // Biela (L = 12 cm) con 2 rodamientos 608ZZ y 2 tuercas Nyloc M8
     const rodAssembly = new THREE.Group();
@@ -1204,7 +1244,7 @@
     beamMesh.position.set(0, 0, ROD_LENGTH / 2);
     beamMesh.castShadow = !isCoarse;
     rodAssembly.add(beamMesh);
-    registerBOMObject(beamMesh, 'Biela (L = 12.0 cm, perno de hombro M8)', 'Trabaja centrada bajo la plataforma. Conecta la manivela con el perno central de la mesa; usa casquillo/perno de hombro M8.');
+    registerBOMObject(beamMesh, 'Biela (L = 12.0 cm, perno de hombro M8)', 'Trabaja centrada bajo la plataforma. Conecta la manivela con el perno central de la mesa; fabricar en aluminio/acero o impresión 3D robusta con insertos; usa casquillo/perno de hombro M8 y rodamientos 608ZZ.');
 
     const eyeletGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.009, 24);
 
@@ -1228,6 +1268,18 @@
     nut2.position.set(0, -0.0045, ROD_LENGTH);
     nut2.rotation.x = Math.PI;
     rodAssembly.add(nut2);
+
+    // Arandelas M8 en ambas articulaciones
+    const washersGroup = new THREE.Group();
+    rodAssembly.add(washersGroup);
+    const washerGeo = new THREE.TorusGeometry(0.006, 0.0018, 8, 24);
+    [0.0045, -0.0045].forEach((wy, idx) => {
+      const washer = new THREE.Mesh(washerGeo, mats.nylocHexSteel);
+      washer.rotation.x = Math.PI / 2;
+      washer.position.set(0, wy, idx === 0 ? 0 : ROD_LENGTH);
+      washersGroup.add(washer);
+    });
+    registerBOMObject(washersGroup, 'Arandelas M8 (×2)', 'Una arandela M8 por articulación, entre el ojo de la biela y la tuerca Nyloc, para que la tuerca no apriete el sello del 608ZZ ni frene el giro.');
 
     // =========================================================================
     // 7. INSTRUMENTACIÓN: MPU-6050 SOBRE LA PLATAFORMA
@@ -1266,7 +1318,7 @@
       slab.castShadow = !isCoarse;
       buildingGroup.add(slab);
       floorPlates.push(slab);
-      registerBOMObject(slab, `Maqueta estructural — planta ${i + 1}`, 'Representa la masa de la maqueta (5–20 kg) y su respuesta dinámica ante la excitación basal.');
+      registerBOMObject(slab, `Maqueta estructural — planta ${i + 1}`, 'Maqueta de ensayo (no es parte del BOM comprado): representa la carga de 5–20 kg y su respuesta dinámica ante la excitación basal.');
 
       [[-0.10, -0.10], [0.10, -0.10], [-0.10, 0.10], [0.10, 0.10]].forEach(([cx, cz]) => {
         const col = new THREE.Mesh(colGeo, mats.steelRail);
@@ -1290,8 +1342,10 @@
     [[-0.12, 0.32], [0.12, 0.32], [-0.12, 0.55], [0.12, 0.55]].forEach(([bx, bz]) => {
       const bFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.022, 16), mats.rubberFoot);
       bFoot.position.set(bx, 0.011, bz);
-      scene.add(bFoot);
+      rubberFeetGroup.add(bFoot);
     });
+    registerBOMObject(rubberFeetGroup, 'Patas de goma (×8)', 'Cuatro patas bajo el chasis fijo y cuatro bajo el tablero auxiliar; amortiguan la vibración y evitan que el MDF raye o resbale sobre la mesa.');
+    [[-0.135, 0.0348, 0.30], [0.135, 0.0348, 0.30], [-0.135, 0.0348, 0.57], [0.135, 0.0348, 0.57]].forEach(([sx, sy, sz]) => addScrew(sx, sy, sz));
 
     // Fuente económica 12 V ≥15 A (switching o ATX usada)
     const psu = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.11), mats.psuCase);
@@ -1308,7 +1362,7 @@
     const breaker = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.012, 0.016), mats.motorBody);
     breaker.position.set(-0.05, 0.031, 0.03);
     psu.add(breaker);
-    registerBOMObject(breaker, 'Breaker / interruptor AC', 'Protege y corta la alimentación de 220 V de la fuente. Acompaña a cable AC con enchufe y puesta a tierra.');
+    registerBOMObject(breaker, 'Breaker / interruptor AC', 'Protege y corta la alimentación de red AC (110–120 V o 220 V según tu instalación) antes de la fuente; es el corte general del build. No sustituye al fusible DC de 15 A, que protege la rama del motor.');
 
     // Fusible DC 15 A con portafusible (borde exterior del tablero)
     const fuseGroup = new THREE.Group();
@@ -1320,7 +1374,7 @@
     const fuseBody = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.010), mats.fuseYellow);
     fuseBody.position.y = 0.014;
     fuseGroup.add(fuseBody);
-    registerBOMObject(fuseBody, 'Fusible DC 15 A + portafusible', 'Protege la rama de potencia del motor (≤8 A nominales; el limpiaparabrisas puede pedir 15–30 A en atasco, así que usa arranque suave por PWM). El semáforo avisa si la corriente pico estimada se acerca a 15 A.');
+    registerBOMObject(fuseGroup, 'Fusible DC 15 A + portafusible', 'Protege la rama de potencia del motor (≤8 A nominales; el limpiaparabrisas puede pedir 15–30 A en atasco, así que usa arranque suave por PWM). El semáforo avisa si la corriente pico estimada se acerca a 15 A.');
 
     // Driver BTS7960
     const btsGroup = new THREE.Group();
@@ -1328,7 +1382,7 @@
     scene.add(btsGroup);
     const btsPcb = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.005, 0.052), mats.pcbBlack);
     btsGroup.add(btsPcb);
-    registerBOMObject(btsPcb, 'Driver puente H BTS7960 (43 A)', 'Recibe PWM de 3.3 V desde el ESP32 #1 y alimenta el motor con 12 V. Añade capacitor de 1000 µF/25 V en la alimentación para picos de arranque; soporta 43 A, muy por encima de los ≤8 A nominales del limpiaparabrisas.');
+    registerBOMObject(btsPcb, 'Driver puente H BTS7960 (43 A)', 'Recibe PWM de 3.3 V desde el ESP32 #1 y alimenta el motor con 12 V. El capacitor de 1000 µF/25 V va en paralelo en B+/B− para absorber los picos de arranque; soporta 43 A, muy por encima de los ≤8 A nominales del limpiaparabrisas.');
     const sinkGeo = new THREE.BoxGeometry(0.018, 0.026, 0.042);
     [-0.014, 0.014].forEach(sx => {
       const sink = new THREE.Mesh(sinkGeo, mats.heatsink);
@@ -1336,11 +1390,28 @@
       btsGroup.add(sink);
     });
 
+    // Capacitor electrolítico 1000 µF / 25 V junto a la entrada del BTS7960
+    const capacitorGroup = new THREE.Group();
+    capacitorGroup.position.set(0.085, BOARD_Y, 0.523);
+    scene.add(capacitorGroup);
+    const capBody = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.018, 20), mats.capacitorSleeve);
+    capBody.position.y = 0.009;
+    capBody.castShadow = !isCoarse;
+    capacitorGroup.add(capBody);
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.0012, 20), mats.bearingOuterSteel);
+    capTop.position.y = 0.0186;
+    capacitorGroup.add(capTop);
+    const capStripe = new THREE.Mesh(new THREE.BoxGeometry(0.0012, 0.014, 0.0036), mats.breadboard);
+    capStripe.position.set(0.0068, 0.009, 0.0042);
+    capStripe.rotation.y = -0.55;
+    capacitorGroup.add(capStripe);
+    registerBOMObject(capacitorGroup, 'Capacitor electrolítico 1000 µF / 25 V', 'Va en paralelo con la entrada de potencia del BTS7960 (B+/B−), lo más cerca posible. Amortigua los picos de arranque del limpiaparabrisas y evita caídas de tensión. Respeta la polaridad: pata larga +, franja lateral −.');
+
     // Regulador LM2596 (12 V → 5 V)
     const lm2596 = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.012, 0.022), mats.pcbBlue);
     lm2596.position.set(0.128, BOARD_Y + 0.008, 0.475);
     scene.add(lm2596);
-    registerBOMObject(lm2596, 'Regulador step-down LM2596 (12 V → 5 V)', 'Alimenta la electrónica lógica de 3.3 V (ESP32) desde la fuente de 12 V.');
+    registerBOMObject(lm2596, 'Regulador step-down LM2596 (12 V → 5 V)', 'Calibra la salida a 5.0 V exactos con multímetro (sin carga) antes de conectar. Alimenta el pin VIN/5V del ESP32 #1 desde la fuente de 12 V; el módulo ESP32 regula internamente a 3.3 V.');
     const coil = new THREE.Mesh(new THREE.TorusGeometry(0.006, 0.003, 8, 16), mats.brassGold);
     coil.rotation.x = Math.PI / 2;
     coil.position.set(-0.008, 0.010, 0);
@@ -1351,71 +1422,137 @@
     proto.position.set(0.075, BOARD_Y + 0.005, 0.39);
     proto.receiveShadow = !isCoarse;
     scene.add(proto);
-    registerBOMObject(proto, 'Protoboard 400 puntos', 'Conexiones de lógica 3.3 V, bus I²C y tierra común.');
+    registerBOMObject(proto, 'Protoboard 400 puntos', 'Concentra el ESP32 #1, el LM2596, el bus I²C y la tierra común; las conexiones entre módulos se hacen con cables Dupont (macho-hembra o macho-macho) y puentes cortos.');
 
     const esp1 = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.005, 0.028), mats.pcbBlack);
     esp1.position.set(0, 0.0075, 0);
     proto.add(esp1);
-    registerBOMObject(esp1, 'ESP32 #1 — receptor ESP-NOW (actuador)', 'Recibe por ESP-NOW la orden del mando, genera el PWM hacia el BTS7960 y lee el MPU-6050 por I²C.');
+    registerBOMObject(esp1, 'ESP32 #1 — receptor ESP-NOW (actuador)', 'Recibe por ESP-NOW la orden del mando, genera el PWM hacia el BTS7960 y lee el MPU-6050 por I²C. Se programa por USB y en operación se alimenta desde el LM2596.');
     const esp1Shield = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.014), mats.steelRail);
     esp1Shield.position.set(-0.012, 0.0045, 0);
     esp1.add(esp1Shield);
+    const esp1Usb = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.004, 0.010), mats.steelRail);
+    esp1Usb.position.set(0.027, -0.0005, 0);
+    esp1.add(esp1Usb);
 
-    // ESP32 #2: mando inalámbrico ESP-NOW (PCB propio + joystick)
+    // ESP32 #2: mando inalámbrico ESP-NOW (PCB propio + conexión USB a laptop)
     const remoteGroup = new THREE.Group();
     remoteGroup.position.set(0.075, BOARD_Y, 0.31);
     scene.add(remoteGroup);
     const remotePcb = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.008, 0.042), mats.pcbBlue);
     remotePcb.position.y = 0.004;
     remoteGroup.add(remotePcb);
-    registerBOMObject(remotePcb, 'ESP32 #2 — mando inalámbrico ESP-NOW', 'Emisor inalámbrico (sin cables de control): envía por ESP-NOW la consigna de velocidad y recibe telemetría del ESP32 #1.');
+    registerBOMObject(remotePcb, 'ESP32 #2 — mando inalámbrico ESP-NOW', 'Emisor inalámbrico conectado a la laptop por USB (datos + alimentación, sin baterías). Envía por ESP-NOW la consigna de velocidad y recibe telemetría del ESP32 #1.');
     const esp2 = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.005, 0.026), mats.pcbBlack);
     esp2.position.set(0.012, 0.0105, 0);
     remoteGroup.add(esp2);
     const esp2Shield = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.004, 0.013), mats.steelRail);
     esp2Shield.position.set(-0.012, 0.0045, 0);
     esp2.add(esp2Shield);
-    const joyBase = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.006, 16), mats.motorBody);
-    joyBase.position.set(-0.027, 0.011, 0);
-    remoteGroup.add(joyBase);
-    const joyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.010, 12), mats.joyRed);
-    joyStick.position.set(-0.027, 0.019, 0);
-    remoteGroup.add(joyStick);
+    const esp2Usb = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.0035, 0.009), mats.steelRail);
+    esp2Usb.position.set(0.026, 0, 0);
+    esp2.add(esp2Usb);
 
     // =========================================================================
-    // 10. CABLEADO (POTENCIA, PROTECCIÓN, PWM E I²C FLEXIBLE)
+    // 10. CABLEADO (POTENCIA, PROTECCIÓN, PWM, DUPONT, USB, AC E I²C FLEXIBLE)
     // =========================================================================
-    function createCable(points, material, radius = 0.002) {
+    function createCable(points, material, radius = 0.002, parent = scene) {
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
       const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, radius, 8, false), material);
       mesh.castShadow = !isCoarse;
-      scene.add(mesh);
+      parent.add(mesh);
       return mesh;
     }
 
-    // Fuente +12V → fusible 15 A → BTS7960
-    createCable([[0.018, 0.048, 0.425], [0.03, 0.06, 0.50], [0.045, 0.052, 0.548]], mats.wireRed, 0.0022);
-    createCable([[0.063, 0.046, 0.552], [0.085, 0.058, 0.54], [0.092, 0.05, 0.51], [0.088, 0.05, 0.502]], mats.wireRed, 0.0022);
-    // Fuente GND → BTS7960
-    createCable([[0.015, 0.044, 0.405], [0.03, 0.052, 0.43], [0.06, 0.05, 0.456]], mats.wireBlack, 0.0022);
-    // Fuente 12V → LM2596
-    createCable([[0.015, 0.058, 0.42], [0.09, 0.062, 0.445], [0.122, 0.05, 0.467]], mats.wireRed, 0.0012);
-    // BTS7960 → motor (por el borde del chasis)
-    createCable([[0.06, 0.058, 0.452], [0.0, 0.064, 0.30], [-0.10, 0.07, 0.12], [-0.20, 0.066, 0.025]], mats.wireRed, 0.0022);
-    createCable([[0.078, 0.058, 0.452], [0.02, 0.06, 0.29], [-0.08, 0.066, 0.11], [-0.195, 0.062, 0.032]], mats.wireBlack, 0.0022);
-    // PWM ESP32 #1 → BTS7960
-    createCable([[0.075, 0.047, 0.412], [0.085, 0.06, 0.44], [0.075, 0.052, 0.455]], mats.wireYellow, 0.0012);
+    // Cableado de potencia dentro del tablero: fuente → fusible → BTS7960 / LM2596
+    const boardPowerGroup = new THREE.Group();
+    scene.add(boardPowerGroup);
+    createCable([[0.018, 0.048, 0.425], [0.03, 0.06, 0.50], [0.045, 0.052, 0.548]], mats.wireRed, 0.0022, boardPowerGroup);
+    createCable([[0.063, 0.046, 0.552], [0.085, 0.058, 0.54], [0.092, 0.05, 0.51], [0.088, 0.05, 0.502]], mats.wireRed, 0.0022, boardPowerGroup);
+    createCable([[0.015, 0.044, 0.405], [0.03, 0.052, 0.43], [0.06, 0.05, 0.456]], mats.wireBlack, 0.0022, boardPowerGroup);
+    createCable([[0.015, 0.058, 0.42], [0.09, 0.062, 0.445], [0.122, 0.05, 0.467]], mats.wireRed, 0.0012, boardPowerGroup);
+    createCable([[0.079, BOARD_Y + 0.004, 0.519], [0.077, BOARD_Y + 0.016, 0.512], [0.073, BOARD_Y + 0.008, 0.503]], mats.wireRed, 0.0012, boardPowerGroup);
+    createCable([[0.091, BOARD_Y + 0.004, 0.519], [0.087, BOARD_Y + 0.014, 0.511], [0.080, BOARD_Y + 0.008, 0.503]], mats.wireBlack, 0.0012, boardPowerGroup);
+    registerBOMObject(boardPowerGroup, 'Cableado de potencia 12 V (tablero)', 'Puentes fuente → fusible 15 A → BTS7960, GND y fuente → LM2596, además de las patas del capacitor. Usa cable flexible AWG14 (o del mismo calibre del umbilical) con borneras o terminales firmes.');
 
-    // Bus I²C flexible ESP32 #1 → MPU-6050 sobre la plataforma móvil
-    const i2cPoints = [
-      new THREE.Vector3(0.075, 0.046, 0.372),
-      new THREE.Vector3(0.14, 0.10, 0.30),
-      new THREE.Vector3(0.21, 0.15, 0.23),
-      new THREE.Vector3(NEUTRAL_PLAT_X + 0.19, 0.132, 0.19)
+    // Umbilical AWG14: BTS7960 → limpiaparabrisas (por el borde del chasis)
+    const powerUmbilicalGroup = new THREE.Group();
+    scene.add(powerUmbilicalGroup);
+    createCable([[0.06, 0.058, 0.452], [0.0, 0.064, 0.30], [-0.10, 0.07, 0.12], [-0.20, 0.066, 0.025]], mats.wireRed, 0.0022, powerUmbilicalGroup);
+    createCable([[0.078, 0.058, 0.452], [0.02, 0.06, 0.29], [-0.08, 0.066, 0.11], [-0.195, 0.062, 0.032]], mats.wireBlack, 0.0022, powerUmbilicalGroup);
+    registerBOMObject(powerUmbilicalGroup, 'Umbilical AWG14 rojo y negro (BTS7960 → motor)', 'Dos conductores flexibles AWG14 (≈2.1 mm², 100 % cobre) desde M+/M− del BTS7960 hasta el limpiaparabrisas. Soportan los ≤8 A nominales con el fusible de 15 A. Pela 6–7 mm y aprieta en las borneras o usa punteras; no emplees Dupont para esta potencia.');
+
+    // Cables Dupont: PWM, L_EN/R_EN, 5 V y GND en el tablero
+    const dupontGroup = new THREE.Group();
+    scene.add(dupontGroup);
+    createCable([[0.075, 0.047, 0.412], [0.085, 0.06, 0.44], [0.075, 0.052, 0.455]], mats.wireYellow, 0.0012, dupontGroup);
+    createCable([[0.092, 0.046, 0.405], [0.10, 0.058, 0.435], [0.067, 0.05, 0.457]], mats.wireGreen, 0.0012, dupontGroup);
+    createCable([[0.058, 0.046, 0.405], [0.06, 0.055, 0.438], [0.083, 0.05, 0.457]], mats.wireBlue, 0.0012, dupontGroup);
+    createCable([[0.122, 0.046, 0.466], [0.112, 0.051, 0.44], [0.102, 0.045, 0.414]], mats.wireRed, 0.0012, dupontGroup);
+    createCable([[0.118, 0.045, 0.466], [0.108, 0.049, 0.44], [0.092, 0.044, 0.414]], mats.wireBlack, 0.0012, dupontGroup);
+    registerBOMObject(dupontGroup, 'Cables Dupont (jumpers)', 'Puentes macho-hembra/macho-macho entre el ESP32 #1, el BTS7960, el LM2596 y la protoboard: PWM, L_EN/R_EN, 5 V y GND. Para el umbilical I²C usa el cable de 4 hilos etiquetado, no Dupont sueltos.');
+
+    // Bus I²C flexible de 4 hilos: ESP32 #1 → MPU-6050 sobre la plataforma móvil
+    const i2cGroup = new THREE.Group();
+    scene.add(i2cGroup);
+    const I2C_BASE_POINTS = [
+      [0.075, 0.046, 0.372],
+      [0.14, 0.10, 0.30],
+      [0.21, 0.15, 0.23],
+      [NEUTRAL_PLAT_X + 0.19, 0.132, 0.19]
     ];
-    const i2cCurve = new THREE.CatmullRomCurve3(i2cPoints);
-    const i2cMesh = new THREE.Mesh(new THREE.TubeGeometry(i2cCurve, 32, 0.0014, 8, false), mats.wireBlue);
-    scene.add(i2cMesh);
+    const i2cWireDefs = [
+      { dz: -0.0045, mat: mats.wireRed },
+      { dz: -0.0015, mat: mats.wireBlack },
+      { dz: 0.0015, mat: mats.wireBlue },
+      { dz: 0.0045, mat: mats.wireYellow }
+    ];
+    const i2cWires = i2cWireDefs.map(def => {
+      const points = I2C_BASE_POINTS.map(p => new THREE.Vector3(p[0], p[1], p[2] + def.dz));
+      const curve = new THREE.CatmullRomCurve3(points);
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.0011, 6, false), def.mat);
+      i2cGroup.add(mesh);
+      return { points, curve, mesh, dz: def.dz };
+    });
+    registerBOMObject(i2cGroup, 'Cable I²C de 4 hilos (3V3, GND, SDA, SCL)', 'Cuatro hilos flexibles teñidos/etiquetados desde el ESP32 #1 hasta el MPU-6050 sobre la plataforma móvil. Deja holgura para los 4 cm de carrera, comparte GND y sepáralos del par AWG14 para reducir ruido. El MPU-6050 se alimenta a 3.3 V.');
+
+    // Cable AC con enchufe y tierra (red → breaker → fuente)
+    const acCableGroup = new THREE.Group();
+    scene.add(acCableGroup);
+    createCable([[-0.252, 0.016, 0.50], [-0.21, 0.02, 0.46], [-0.16, 0.04, 0.43], [-0.12, 0.088, 0.421]], mats.motorBody, 0.0032, acCableGroup);
+    const acPlug = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.026, 0.020), mats.motorBody);
+    acPlug.position.set(-0.246, 0.016, 0.50);
+    acCableGroup.add(acPlug);
+    const acProngGeo = new THREE.BoxGeometry(0.012, 0.0025, 0.004);
+    [-0.006, 0.006].forEach(pz => {
+      const prong = new THREE.Mesh(acProngGeo, mats.brassGold);
+      prong.position.set(-0.259, 0.016, 0.50 + pz);
+      acCableGroup.add(prong);
+    });
+    const acGroundProng = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.010, 8), mats.brassGold);
+    acGroundProng.rotation.z = Math.PI / 2;
+    acGroundProng.position.set(-0.258, 0.026, 0.50);
+    acCableGroup.add(acGroundProng);
+    registerBOMObject(acCableGroup, 'Cable AC con enchufe y tierra', 'Cable de poder de 3 conductores (fase, neutro y tierra) con enchufe. Pasa por el breaker AC antes de la fuente; la tierra se conecta a la carcasa metálica. Usa el enchufe y la tensión de tu instalación (110–120 V o 220 V).');
+
+    // Cables USB de datos ×2 + laptop externa (programación y alimentación del mando)
+    const usbGroup = new THREE.Group();
+    scene.add(usbGroup);
+    createCable([[0.104, 0.046, 0.39], [0.125, 0.055, 0.395], [0.16, 0.032, 0.405], [0.22, 0.012, 0.42]], mats.motorBody, 0.0020, usbGroup);
+    createCable([[0.114, 0.045, 0.31], [0.14, 0.045, 0.325], [0.17, 0.024, 0.39], [0.22, 0.012, 0.465]], mats.motorBody, 0.0020, usbGroup);
+    registerBOMObject(usbGroup, 'Cables USB de datos (×2)', 'Cables con datos (no solo carga) y conector acorde a cada ESP32 (Micro-USB o USB-C). Uno programa el ESP32 #1; el otro mantiene el ESP32 #2 conectado a la laptop para alimentarlo y enviar la consigna por ESP-NOW, sin power bank ni baterías.');
+
+    // Laptop externa (no forma parte del BOM): programa el nodo #1 y alimenta el mando #2
+    const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.008, 0.09), mats.laptopShell);
+    laptop.position.set(0.285, 0.008, 0.445);
+    laptop.rotation.y = -0.22;
+    laptop.castShadow = !isCoarse;
+    scene.add(laptop);
+    const laptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.075, 0.004), mats.laptopScreen);
+    laptopScreen.position.set(0, 0.040, -0.043);
+    laptopScreen.rotation.x = -0.22;
+    laptop.add(laptopScreen);
+    registerBOMObject(laptop, 'Laptop de control (equipo externo, no BOM)', 'Equipo del usuario: programa el ESP32 #1 y mantiene conectado por USB al ESP32 #2 (datos + alimentación). No se compra dentro del BOM.');
 
     // =========================================================================
     // 11. CÁMARA, VISTAS, RAYOS X, INSPECTOR Y TOOLTIP
@@ -1497,18 +1634,33 @@
 
     const FOCUS = {
       bearing: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
+      bolts: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
+      washers: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
       nyloc: { target: [-0.035, 0.094, 0.0], offset: [-0.145, 0.156, 0.20], xray: true },
       crank: { target: [-0.035, 0.094, 0.0], offset: [-0.15, 0.15, 0.27], xray: true },
       rod: { target: [-0.035, 0.094, 0.04], offset: [-0.19, 0.15, 0.26], xray: true },
       motor: { target: [-0.14, 0.075, 0.03], offset: [-0.24, 0.155, 0.24], xray: true },
+      pulleys: { target: [-0.12, 0.075, 0.035], offset: [-0.23, 0.15, 0.24], xray: true },
       rails: { target: [0.025, 0.085, 0.18], offset: [0.255, 0.155, 0.24], xray: true },
       platform: { target: [0.025, 0.122, 0.0], offset: [0.325, 0.328, 0.48] },
+      chassis: { target: [0.0, 0.03, 0.08], offset: [0.62, 0.48, 0.62] },
+      screws: { target: [0.0, 0.04, 0.11], offset: [0.35, 0.25, 0.36] },
+      feet: { target: [0.04, 0.02, 0.15], offset: [0.48, 0.26, 0.52] },
       mpu: { target: [0.21, 0.132, 0.19], offset: [0.13, 0.148, 0.17] },
       bts: { target: [0.075, 0.045, 0.48], offset: [0.125, 0.155, 0.14] },
+      capacitor: { target: [0.085, 0.047, 0.523], offset: [0.10, 0.15, 0.14] },
+      lm2596: { target: [0.128, 0.046, 0.475], offset: [0.11, 0.15, 0.14] },
+      proto: { target: [0.075, 0.044, 0.39], offset: [0.12, 0.16, 0.15] },
       esp1: { target: [0.075, 0.045, 0.39], offset: [0.145, 0.175, 0.17] },
       esp2: { target: [0.075, 0.045, 0.31], offset: [0.06, 0.20, -0.10] },
+      usb: { target: [0.17, 0.03, 0.38], offset: [0.22, 0.19, 0.23] },
+      dupont: { target: [0.09, 0.048, 0.445], offset: [0.14, 0.18, 0.17] },
       psu: { target: [-0.065, 0.06, 0.39], offset: [-0.33, 0.22, 0.23] },
       fuse: { target: [0.045, 0.045, 0.552], offset: [0.02, 0.16, 0.17] },
+      breaker: { target: [-0.115, 0.085, 0.42], offset: [-0.16, 0.17, 0.17] },
+      ac: { target: [-0.20, 0.025, 0.47], offset: [-0.22, 0.18, 0.24] },
+      umbilical: { target: [-0.06, 0.075, 0.24], offset: [0.18, 0.16, 0.30] },
+      i2c: { target: [0.10, 0.10, 0.30], offset: [0.16, 0.15, 0.28] },
       board: { target: [0.0, 0.04, 0.43], offset: [0.0, 0.36, 0.42] }
     };
 
@@ -1844,14 +1996,15 @@
       rodAssembly.position.copy(crankPinWorld);
       rodAssembly.lookAt(wristPinWorld);
 
-      // Cable I²C flexible (cada 2 cuadros si la mesa se movió, para ahorrar GC en móvil)
+      // Cable I²C flexible de 4 hilos (cada 2 cuadros si la mesa se movió, para ahorrar GC en móvil)
       i2cFrame++;
       if ((i2cFrame & 1) === 0 && (lastI2cX === null || Math.abs(px - lastI2cX) > 0.0004)) {
         lastI2cX = px;
-        i2cPoints[3].set(px + 0.19, 0.132, 0.19);
-        i2cCurve.points = i2cPoints;
-        i2cMesh.geometry.dispose();
-        i2cMesh.geometry = new THREE.TubeGeometry(i2cCurve, 28, 0.0014, 8, false);
+        for (const w of i2cWires) {
+          w.points[3].set(px + 0.19, 0.132, 0.19 + w.dz);
+          w.mesh.geometry.dispose();
+          w.mesh.geometry = new THREE.TubeGeometry(w.curve, 28, 0.0011, 6, false);
+        }
       }
     }
 
@@ -2121,6 +2274,13 @@
       assert(p150.tau > PHYS.tauLimit, 'cota de par exigido al limpiaparabrisas a 150 RPM supera 8 N·m');
       const p124 = computePeaks((2 * Math.PI * 124) / 60, 0.02, 0.12, mTotal);
       assert(p124.tau < PHYS.tauLimit, 'cota de par exigido al limpiaparabrisas a 124 RPM queda bajo 8 N·m');
+
+      const chips = Array.from(document.querySelectorAll('.bom-chip'));
+      assert(chips.length >= 20, 'el inspector debe cubrir todo el BOM');
+      assert(chips.every(c => {
+        const m = /focusComponent\('([^']+)'\)/.exec(c.getAttribute('onclick') || '');
+        return m && FOCUS[m[1]];
+      }), 'todos los chips del inspector deben tener una vista FOCUS válida');
 
       console.info('self-check OK', JSON.stringify({ a150: +p150.aG.toFixed(3), tau150: +p150.tau.toFixed(2), I150: +p150.I.toFixed(2) }));
     }
